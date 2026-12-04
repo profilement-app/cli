@@ -131,13 +131,18 @@ func readFile(path string) string {
 	return string(content)
 }
 
-// merge keeps each name once (case aside), sorted by name.
+// merge keeps each name once (case aside), sorted by name; the version is the product's own package's, never an
+// add-on's (versionless()).
 func merge(terms []Term) []Term {
 	byName := map[string]*Term{}
 	var order []string
 
 	for _, term := range terms {
 		term.Name = strings.TrimSpace(term.Name)
+
+		if versionless(term.Package) {
+			term.Version = ""
+		}
 
 		if term.Name == "" {
 			continue

@@ -23,7 +23,7 @@ var toolFiles = []struct {
 	{"next.config.*", "Next.js", false}, {"nuxt.config.*", "Nuxt", false}, {"svelte.config.*", "Svelte", false},
 	{"astro.config.*", "Astro", false}, {".gitlab-ci.yml", "GitLab CI/CD", true}, {"jenkinsfile", "Jenkins", true},
 	{"bitbucket-pipelines.yml", "Bitbucket Pipelines", true}, {"azure-pipelines.yml", "Azure Pipelines", true},
-	{".travis.yml", "Travis CI", true}, {"makefile", "Make", true}, {"vagrantfile", "Vagrant", true},
+	{".travis.yml", "Travis CI", true}, {"makefile", "GNU Make", true}, {"vagrantfile", "Vagrant", true},
 	{"ansible.cfg", "Ansible", true}, {"chart.yaml", "Helm", true}, {"skaffold.yaml", "Skaffold", true},
 	{"kustomization.yaml", "Kustomize", true}, {"serverless.yml", "Serverless Framework", true},
 	{"netlify.toml", "Netlify", false}, {"vercel.json", "Vercel", false}, {"sonar-project.properties", "SonarQube", true},

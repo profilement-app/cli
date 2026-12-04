@@ -13,7 +13,7 @@ var knownNames = map[string]map[string]string{
 		"laravel/framework": "Laravel", "symfony/symfony": "Symfony", "symfony/framework-bundle": "Symfony",
 		"livewire/livewire": "Livewire", "livewire/flux": "Flux", "phpunit/phpunit": "PHPUnit", "phpstan/phpstan": "PHPStan",
 		"larastan/larastan": "Larastan", "friendsofphp/php-cs-fixer": "PHP-CS-Fixer", "squizlabs/php_codesniffer": "PHP_CodeSniffer",
-		"doctrine/orm": "Doctrine ORM", "doctrine/dbal": "Doctrine DBAL", "twig/twig": "Twig", "guzzlehttp/guzzle": "Guzzle",
+		"doctrine/orm": "Doctrine", "doctrine/dbal": "Doctrine DBAL", "twig/twig": "Twig", "guzzlehttp/guzzle": "Guzzle",
 		"monolog/monolog": "Monolog", "magento/product-community-edition": "Magento", "magento/product-enterprise-edition": "Adobe Commerce",
 		"shopware/core": "Shopware", "shopware/platform": "Shopware", "pimcore/pimcore": "Pimcore", "drupal/core": "Drupal",
 		"drupal/core-recommended": "Drupal", "typo3/cms-core": "TYPO3", "laravel/sanctum": "Laravel Sanctum",
@@ -32,7 +32,16 @@ var knownNames = map[string]map[string]string{
 		"mpdf/mpdf": "mPDF", "tecnickcom/tcpdf": "TCPDF", "swiftmailer/swiftmailer": "Swift Mailer", "phpmailer/phpmailer": "PHPMailer",
 		"ramsey/uuid": "ramsey/uuid", "firebase/php-jwt": "JWT", "lcobucci/jwt": "JWT", "league/oauth2-server": "OAuth 2.0",
 		"php-amqplib/php-amqplib": "RabbitMQ", "anthropic-ai/sdk": "Anthropic API", "openai-php/client": "OpenAI API",
-		"symfony/*": "Symfony", "doctrine/*": "Doctrine",
+		"symfony/*": "Symfony", "doctrine/*": "Doctrine", "doctrine/migrations": "Doctrine Migrations",
+		"doctrine/doctrine-migrations-bundle": "Doctrine Migrations", "akeneo/*": "Akeneo", "shopware/*": "Shopware",
+		"vin-sw/shopware-sdk": "Shopware Admin API", "easycorp/easyadmin-bundle": "EasyAdmin", "nelmio/cors-bundle": "CORS",
+		"twig/*": "Twig", "league/flysystem*": "Flysystem", "phpstan/*": "PHPStan", "phpstan/phpdoc-parser": "PHPDoc",
+		"phpdocumentor/*": "PHPDoc", "gedmo/doctrine-extensions": "Doctrine Extensions",
+		"stof/doctrine-extensions-bundle": "Doctrine Extensions", "cweagans/composer-patches": "Composer",
+		"symfony/mailer": "Symfony Mailer", "symfony/messenger": "Symfony Messenger", "symfony/ux-*": "Symfony UX",
+		"api-platform/*": "API Platform", "sentry/*": "Sentry", "knplabs/knp-paginator-bundle": "KnpPaginatorBundle",
+		"friendsofsymfony/rest-bundle": "FOSRestBundle", "lexik/jwt-authentication-bundle": "JWT",
+		"sylius/*": "Sylius", "pimcore/*": "Pimcore", "spryker/*": "Spryker", "oro/*": "OroPlatform",
 	},
 	"npm": {
 		"react": "React", "react-dom": "React", "vue": "Vue.js", "@angular/core": "Angular", "svelte": "Svelte", "next": "Next.js",
@@ -101,6 +110,47 @@ var knownNames = map[string]map[string]string{
 		"tokio": "Tokio", "serde": "Serde", "actix-web": "Actix Web", "axum": "Axum", "rocket": "Rocket", "diesel": "Diesel",
 		"sqlx": "SQLx", "clap": "clap", "reqwest": "reqwest",
 	},
+}
+
+// addOns are packages named after a product whose own version is not the product's ("nelmio/cors-bundle" 2.6 is no
+// CORS 2.6, "phpstan/phpdoc-parser" 2.3 no PHPDoc 2.3, the client "pg" 8 no PostgreSQL 8). Not npm's "redis": the
+// Docker image of that name gives Redis's own version, and packages are not told apart by their ecosystem here.
+var addOns = map[string]bool{
+	"vin-sw/shopware-sdk": true, "nelmio/cors-bundle": true, "cweagans/composer-patches": true, "phpstan/phpdoc-parser": true,
+	"stof/doctrine-extensions-bundle": true, "lexik/jwt-authentication-bundle": true, "firebase/php-jwt": true,
+	"lcobucci/jwt": true, "league/oauth2-server": true, "php-amqplib/php-amqplib": true, "anthropic-ai/sdk": true,
+	"openai-php/client": true, "stripe/stripe-php": true, "pg": true, "mysql2": true, "ioredis": true,
+	"kafkajs": true, "amqplib": true, "openai": true, "@anthropic-ai/sdk": true, "anthropic": true,
+}
+
+// otherVersions are families whose packages have version numbers of their own (doctrine/doctrine-bundle 2.19 beside
+// doctrine/orm 3.7, phpstan/extension-installer 1.4 beside phpstan/phpstan 2.1): only a package knownNames names
+// exactly gives the product's version.
+var otherVersions = []string{"doctrine/", "akeneo/", "phpstan/", "phpdocumentor/", "league/flysystem", "sentry/", "pimcore/", "spryker/", "oro/"}
+
+// versionless says a package's version is not its product's (addOns, otherVersions).
+func versionless(pkg string) bool {
+	if pkg == "" {
+		return false
+	}
+
+	if addOns[pkg] {
+		return true
+	}
+
+	for _, names := range knownNames {
+		if _, ok := names[pkg]; ok {
+			return false
+		}
+	}
+
+	for _, prefix := range otherVersions {
+		if strings.HasPrefix(pkg, prefix) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // genericParts say nothing about a product ("laravel/framework", "@angular/core"): the vendor names it then.

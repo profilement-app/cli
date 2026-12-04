@@ -198,3 +198,55 @@ func TestFallbackNames(t *testing.T) {
 		t.Errorf("the longest prefix wins: got %q", got)
 	}
 }
+
+// The packages of a Symfony middleware between Akeneo and Shopware (2026-12-04): each by the product Profilement's
+// catalog knows, not a bare part of the package name ("api-php-client", "extra-bundle").
+func TestProductNamesOfComposerPackages(t *testing.T) {
+	cases := map[string]string{
+		"akeneo/api-php-client":             "Akeneo",
+		"vin-sw/shopware-sdk":               "Shopware Admin API",
+		"easycorp/easyadmin-bundle":         "EasyAdmin",
+		"nelmio/cors-bundle":                "CORS",
+		"twig/extra-bundle":                 "Twig",
+		"twig/cssinliner-extra":             "Twig",
+		"league/flysystem-bundle":           "Flysystem",
+		"phpstan/phpstan-doctrine":          "PHPStan",
+		"phpstan/extension-installer":       "PHPStan",
+		"phpstan/phpdoc-parser":             "PHPDoc",
+		"phpdocumentor/reflection-docblock": "PHPDoc",
+		"doctrine/orm":                      "Doctrine",
+		"doctrine/doctrine-bundle":          "Doctrine",
+		"doctrine/dbal":                     "Doctrine DBAL",
+		"gedmo/doctrine-extensions":         "Doctrine Extensions",
+		"symfony/mailer":                    "Symfony Mailer",
+		"symfony/console":                   "Symfony",
+	}
+
+	for pkg, want := range cases {
+		if got := displayName("composer", pkg); got != want {
+			t.Errorf("displayName(composer, %q) = %q, want %q", pkg, got, want)
+		}
+	}
+}
+
+// A product's version comes from its own package, never from an add-on or a family member named after it (seen on the
+// same middleware: PHPStan 1.4.3 from phpstan/extension-installer, Doctrine 2.19 from doctrine/doctrine-bundle).
+func TestAnAddOnGivesNoVersionToTheProductItIsNamedAfter(t *testing.T) {
+	merged := merge([]Term{
+		{Name: "PHPStan", Package: "phpstan/extension-installer", Version: "1.4.3", Dev: true},
+		{Name: "PHPStan", Package: "phpstan/phpstan", Version: "2.1.45", Dev: true},
+		{Name: "Doctrine", Package: "doctrine/doctrine-bundle", Version: "2.19.1"},
+		{Name: "Doctrine", Package: "doctrine/orm", Version: "3.7.3"},
+		{Name: "CORS", Package: "nelmio/cors-bundle", Version: "2.6.1"},
+		{Name: "Akeneo", Package: "akeneo/api-php-client", Version: "11.4.0"},
+		{Name: "Symfony", Package: "symfony/console", Version: "7.4.8"},
+		{Name: "guzzle", Package: "guzzlehttp/guzzle", Version: "7.9.2"},
+	})
+	want := map[string]string{"PHPStan": "2.1.45", "Doctrine": "3.7.3", "CORS": "", "Akeneo": "", "Symfony": "7.4.8", "guzzle": "7.9.2"}
+
+	for _, term := range merged {
+		if term.Version != want[term.Name] {
+			t.Errorf("%s: version %q, want %q", term.Name, term.Version, want[term.Name])
+		}
+	}
+}
