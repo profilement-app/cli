@@ -23,7 +23,7 @@ against `SHA256SUMS`, and put `profilement` on your `PATH`.
 
 ## Use
 
-1. In Profilement, open your account page and create a token in the card **Access tokens** (one per computer).
+1. In Profilement, open your settings page and create a token in the card **Access tokens** (one per computer).
 2. Connect this computer:
 
    ```
@@ -77,10 +77,12 @@ marketplace in `.claude-plugin/marketplace.json`; check both with `claude plugin
 
 - The token is a personal access token of your Profilement account, limited to sending proposals and listing your
   projects. It is kept in your user's configuration folder (`profilement/config.json`, readable by you only) and can
-  be deleted any time on your account page.
+  be deleted any time on your settings page.
 - Only `https` servers are accepted (`http` only on this computer), redirects are never followed, and the remote of
   your Git repository is sent without credentials.
 - `$PROFILEMENT_URL`, `$PROFILEMENT_TOKEN` and `$PROFILEMENT_CONFIG` override the settings (for CI).
+- `$PROFILEMENT_INSECURE_TLS=1` skips the check of the server's certificate. Use it only for a development server of
+  your own with a self-signed certificate, never against www.profilement.com.
 
 ## Development
 
@@ -91,6 +93,20 @@ go vet ./...
 go test ./...
 go build -o build/profilement ./cmd/profilement
 ```
+
+### Against a development server
+
+A Profilement running on your own computer, e.g. at `https://dev.profilement.com` with a self-signed certificate:
+create a token on its settings page, then use the build with its own configuration file, so the login for the real
+server stays apart:
+
+```
+export PROFILEMENT_INSECURE_TLS=1 PROFILEMENT_CONFIG=~/.config/profilement-dev/config.json
+build/profilement login --server https://dev.profilement.com
+cd ~/projects/some-project && /path/to/build/profilement scan
+```
+
+The review page links point at the development server.
 
 Every push and pull request is checked (`gofmt`, `go vet`, `go test`; `.github/workflows/check.yml`).
 

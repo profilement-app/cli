@@ -9,7 +9,7 @@ say so when you hand over its address.
 
 - Run only the `profilement` commands below for Profilement. Never call its API yourself, never read or print the
   tool's configuration file or a token, and never ask the user for their token. If they are not signed in, ask them to
-  run `! profilement login` themselves (it asks for the server and the token of their account page).
+  run `! profilement login` themselves (it asks for the server and the token of their settings page).
 - Never read `.env`, `.env.*` (other than `.env.example` / `.env.dist`), key files, credentials or anything secret.
   Nothing of the code itself is sent: only names of products, methods and versions, and the Git topics the user picks.
 - Ask the user before sending, with a short summary of what will go out.

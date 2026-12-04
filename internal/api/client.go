@@ -173,7 +173,7 @@ func failure(status int, content []byte) error {
 	case http.StatusUnauthorized:
 		return fmt.Errorf("the token was refused (deleted or mistyped?): run \"profilement login\" with a new one")
 	case http.StatusForbidden:
-		return fmt.Errorf("the token may not do this (a token of the account page, of an account with work of its own, is needed)")
+		return fmt.Errorf("the token may not do this (a token of the settings page, of an account with work of its own, is needed)")
 	case http.StatusTooManyRequests:
 		return fmt.Errorf("too many requests: try again in a minute")
 	}

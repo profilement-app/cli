@@ -28,7 +28,7 @@ const maxTopics = 100
 const usage = `profilement — send what a project uses to Profilement
 
 Usage:
-  profilement login [--server URL] [--token-stdin]   connect this computer with your account (a token of the account page)
+  profilement login [--server URL] [--token-stdin]   connect this computer with your account (a token of the settings page)
   profilement logout                                 forget the token
   profilement whoami                                 show the account the token belongs to
   profilement scan [FOLDER] [--json]                 show what would be sent (nothing is sent)
@@ -138,7 +138,7 @@ func login(arguments []string, in io.Reader, ask *prompt.Prompter, out io.Writer
 
 		token = strings.TrimSpace(string(content))
 	} else {
-		fmt.Fprintln(out, "Create a token on your account page in Profilement (card \"Access tokens\") and paste it here.")
+		fmt.Fprintln(out, "Create a token on your settings page in Profilement (card \"Access tokens\") and paste it here.")
 
 		if token, err = ask.Ask("Token", ""); err != nil {
 			return err
@@ -179,7 +179,7 @@ func logout(out io.Writer) error {
 		return err
 	}
 
-	fmt.Fprintln(out, "The token is forgotten on this computer. Delete it on your account page too, if you no longer use it.")
+	fmt.Fprintln(out, "The token is forgotten on this computer. Delete it on your settings page too, if you no longer use it.")
 
 	return nil
 }
