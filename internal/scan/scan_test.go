@@ -80,6 +80,30 @@ func TestComposerWithItsLockedVersions(t *testing.T) {
 	}
 }
 
+func TestComposerLeavesOutTheProjectsOwnPackagesAndNamesPluginsByTheirLabel(t *testing.T) {
+	found := byName(t, write(t, map[string]string{
+		"composer.json": `{"require": {"acme/header": "*", "plugins.example.com/fancypayments": "^2.0", "plugins.example.com/plainplugin": "^1.0",
+			"symfony/flex": "^2.4", "shopware/core": "~6.6"}}`,
+		"composer.lock": `{"packages": [
+			{"name": "acme/header", "version": "1.0.0", "dist": {"type": "path", "url": "custom/plugins/Header"}},
+			{"name": "plugins.example.com/fancypayments", "version": "2.3.0", "dist": {"type": "zip"},
+				"extra": {"label": {"de-DE": "Schicke Zahlungen", "en-GB": "Fancy Payments"}}},
+			{"name": "plugins.example.com/plainplugin", "version": "1.1.0", "extra": {"label": "Plain Plugin"}},
+			{"name": "symfony/flex", "version": "v2.4.7"},
+			{"name": "shopware/core", "version": "v6.6.10.2", "extra": {"label": {"en-GB": "Core"}}}]}`,
+	}))
+
+	if _, ok := found["header"]; ok {
+		t.Error("a package of a path repository is the project's own")
+	}
+
+	expect(t, found, "Fancy Payments", "2.3.0", false)
+	expect(t, found, "Plain Plugin", "1.1.0", false)
+	// A known name wins over a label; Symfony Flex's version is not Symfony's.
+	expect(t, found, "Shopware", "6.6.10.2", false)
+	expect(t, found, "Symfony", "", false)
+}
+
 func TestNpmWithPackageLockAndEngines(t *testing.T) {
 	found := byName(t, write(t, map[string]string{
 		"package.json": `{"dependencies": {"react": "^18.2.0", "@angular/core": "~17.0.0"}, "devDependencies": {"vite": "^5.0.0", "@vue/compiler-sfc": "3"},

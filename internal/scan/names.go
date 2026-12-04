@@ -121,12 +121,15 @@ var addOns = map[string]bool{
 	"lcobucci/jwt": true, "league/oauth2-server": true, "php-amqplib/php-amqplib": true, "anthropic-ai/sdk": true,
 	"openai-php/client": true, "stripe/stripe-php": true, "pg": true, "mysql2": true, "ioredis": true,
 	"kafkajs": true, "amqplib": true, "openai": true, "@anthropic-ai/sdk": true, "anthropic": true,
+	// Symfony's packages with versions of their own (its components share Symfony's).
+	"symfony/flex": true, "symfony/maker-bundle": true, "symfony/monolog-bundle": true, "symfony/webpack-encore-bundle": true,
+	"symfony/stimulus-bundle": true, "symfony/panther": true,
 }
 
 // otherVersions are families whose packages have version numbers of their own (doctrine/doctrine-bundle 2.19 beside
-// doctrine/orm 3.7, phpstan/extension-installer 1.4 beside phpstan/phpstan 2.1): only a package knownNames names
-// exactly gives the product's version.
-var otherVersions = []string{"doctrine/", "akeneo/", "phpstan/", "phpdocumentor/", "league/flysystem", "sentry/", "pimcore/", "spryker/", "oro/"}
+// doctrine/orm 3.7, phpstan/extension-installer 1.4 beside phpstan/phpstan 2.1, symfony/polyfill-mbstring 1.33 beside
+// Symfony 7): only a package knownNames names exactly gives the product's version.
+var otherVersions = []string{"doctrine/", "akeneo/", "phpstan/", "phpdocumentor/", "league/flysystem", "sentry/", "pimcore/", "spryker/", "oro/", "symfony/polyfill"}
 
 // versionless says a package's version is not its product's (addOns, otherVersions).
 func versionless(pkg string) bool {
@@ -163,10 +166,18 @@ var majorSuffix = regexp.MustCompile(`^v\d+$`)
 
 // displayName is the name people write for a package: a known one, else one made from the package.
 func displayName(ecosystem, pkg string) string {
+	name, _ := knownName(ecosystem, pkg)
+
+	return name
+}
+
+// knownName is the name of a package knownNames covers (exactly or by a prefix), with true; else one made from the
+// package (fallbackName()), with false.
+func knownName(ecosystem, pkg string) (string, bool) {
 	known := knownNames[ecosystem]
 
 	if name, ok := known[pkg]; ok {
-		return name
+		return name, true
 	}
 
 	// The longest prefix wins (a map's order is random).
@@ -179,10 +190,10 @@ func displayName(ecosystem, pkg string) string {
 	}
 
 	if bestLength >= 0 {
-		return best
+		return best, true
 	}
 
-	return fallbackName(pkg)
+	return fallbackName(pkg), false
 }
 
 // fallbackName is a package's own part ("guzzlehttp/guzzle" → "guzzle", "github.com/x/y/v2" → "y",

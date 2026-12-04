@@ -8,7 +8,9 @@ It reads files only, no AI and no upload of code: the manifests and lock files (
 `package.json` with `package-lock.json`, `yarn.lock` or `pnpm-lock.yaml`, `go.mod`, `requirements*.txt`,
 `pyproject.toml`, `Gemfile`/`.lock`, `pom.xml`, `build.gradle(.kts)`, `*.csproj`, `Cargo.toml`), the images of
 Dockerfiles and Compose files, the configuration files of tools (PHPStan, ESLint, Vite, GitHub Actions, GitLab CI …),
-and which languages the project's files are written in. Dependency folders (`vendor`, `node_modules` …) are skipped.
+and which languages the project's files are written in. Dependency folders (`vendor`, `node_modules` …) are skipped,
+and so are the project's own packages (Composer's `path` repositories); a plugin is named by the label its lock entry
+gives. Your Git topics leave out merges and stashes.
 
 It also sends a **description**: the prose of the manifests' `description`, the README and `CLAUDE.md`, without code
 blocks, HTML and lines that look like secrets, at most 20,000 characters. Profilement looks for the kind of project,

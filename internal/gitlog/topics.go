@@ -77,13 +77,14 @@ func Branch(dir string) string {
 	return ""
 }
 
-// Commits are the author's commits on every branch, without merges, newest first.
+// Commits are the author's commits on every branch, without merges and stashes (whose "index on …" and "untracked
+// files on …" commits are no work of their own), newest first.
 func Commits(dir, author string) ([]Commit, error) {
 	if strings.TrimSpace(author) == "" {
 		return nil, fmt.Errorf("no author to read the commits of (git config user.email)")
 	}
 
-	output, err := run(dir, "log", "--all", "--no-merges", "--author="+author, "--date=short", "--pretty=format:%h%x1f%ad%x1f%s")
+	output, err := run(dir, "log", "--exclude=refs/stash", "--all", "--no-merges", "--author="+author, "--date=short", "--pretty=format:%h%x1f%ad%x1f%s")
 
 	if err != nil {
 		return nil, err

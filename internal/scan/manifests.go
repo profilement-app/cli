@@ -45,16 +45,32 @@ func composer(path, relative string) []Term {
 		return nil
 	}
 
+	type lockedPackage struct {
+		Name    string `json:"name"`
+		Version string `json:"version"`
+		Dist    struct {
+			Type string `json:"type"`
+		} `json:"dist"`
+		// Extra is free-form; only its "label" is read (lockedLabel()).
+		Extra json.RawMessage `json:"extra"`
+	}
+
 	var lock struct {
-		Packages    []struct{ Name, Version string } `json:"packages"`
-		PackagesDev []struct{ Name, Version string } `json:"packages-dev"`
+		Packages    []lockedPackage `json:"packages"`
+		PackagesDev []lockedPackage `json:"packages-dev"`
 	}
 
 	locked := map[string]string{}
+	labels := map[string]string{}
+	// own are the packages of a "path" repository: the project's own code, no product it uses.
+	own := map[string]bool{}
 
 	if json.Unmarshal([]byte(readFile(sibling(path, "composer.lock"))), &lock) == nil {
 		for _, item := range append(lock.Packages, lock.PackagesDev...) {
-			locked[strings.ToLower(item.Name)] = versionOf(item.Version)
+			name := strings.ToLower(item.Name)
+			locked[name] = versionOf(item.Version)
+			labels[name] = lockedLabel(item.Extra)
+			own[name] = item.Dist.Type == "path"
 		}
 	}
 
@@ -67,8 +83,8 @@ func composer(path, relative string) []Term {
 			switch {
 			case lower == "php":
 				terms = append(terms, Term{Name: "PHP", Version: versionOf(constraint), File: relative, Dev: dev})
-			case strings.HasPrefix(lower, "ext-") || strings.HasPrefix(lower, "lib-") || !strings.Contains(lower, "/"):
-				// PHP extensions and platform packages are no products of their own.
+			case strings.HasPrefix(lower, "ext-") || strings.HasPrefix(lower, "lib-") || !strings.Contains(lower, "/") || own[lower]:
+				// PHP extensions, platform packages and the project's own packages are no products it uses.
 			default:
 				version := locked[lower]
 
@@ -76,7 +92,14 @@ func composer(path, relative string) []Term {
 					version = versionOf(constraint)
 				}
 
-				terms = append(terms, Term{Name: displayName("composer", lower), Package: lower, Version: version, File: relative, Dev: dev})
+				name, known := knownName("composer", lower)
+
+				// A plugin's label ("Fancy Payments") names it better than its package ("store.example.com/fancypayments").
+				if !known && labels[lower] != "" {
+					name = labels[lower]
+				}
+
+				terms = append(terms, Term{Name: name, Package: lower, Version: version, File: relative, Dev: dev})
 			}
 		}
 	}
@@ -85,6 +108,44 @@ func composer(path, relative string) []Term {
 	add(manifest.RequireDev, true)
 
 	return append(terms, Term{Name: "Composer", File: relative, Dev: true})
+}
+
+// lockedLabel is the English label a package's "extra" gives (Shopware's plugins: {"label": {"en-GB": …}}), else its
+// only or first label; empty without one.
+func lockedLabel(extra json.RawMessage) string {
+	var fields struct {
+		Label json.RawMessage `json:"label"`
+	}
+
+	if len(extra) == 0 || json.Unmarshal(extra, &fields) != nil || len(fields.Label) == 0 {
+		return ""
+	}
+
+	var label string
+
+	if json.Unmarshal(fields.Label, &label) == nil {
+		return strings.TrimSpace(label)
+	}
+
+	var byLanguage map[string]string
+
+	if json.Unmarshal(fields.Label, &byLanguage) != nil {
+		return ""
+	}
+
+	for _, language := range []string{"en-GB", "en-US", "en"} {
+		if label := strings.TrimSpace(byLanguage[language]); label != "" {
+			return label
+		}
+	}
+
+	for _, language := range sortedKeys(byLanguage) {
+		if label := strings.TrimSpace(byLanguage[language]); label != "" {
+			return label
+		}
+	}
+
+	return ""
 }
 
 // npm reads package.json and the exact versions of package-lock.json, yarn.lock or pnpm-lock.yaml.

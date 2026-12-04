@@ -105,6 +105,17 @@ func TestCommitsOfOneAuthorFromARealRepository(t *testing.T) {
 		t.Errorf("remote %q", remote)
 	}
 
+	// A stash (with an untracked file) adds commits of its own: none of them counts.
+	if err := os.WriteFile(filepath.Join(dir, "file.txt"), []byte("stashed"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(dir, "new.txt"), []byte("untracked"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	git(as("me@example.com"), "stash", "push", "-q", "--include-untracked")
+
 	commits, err := Commits(dir, UserEmail(dir))
 
 	if err != nil || len(commits) != 2 || commits[0].Date != "2026-10-01" {
