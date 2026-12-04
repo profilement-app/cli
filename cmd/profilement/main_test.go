@@ -489,6 +489,61 @@ func TestClaudeCodesNotesAreOnlyAddedWhenAskedFor(t *testing.T) {
 	}
 }
 
+func TestPatternsOfTheCodeAreSentWithTheirEvidenceAndCanBeLeftOut(t *testing.T) {
+	isolated(t)
+	fake := newProfilement(t)
+	signedInTo(t, fake)
+	folder := project(t)
+	code := filepath.Join(folder, "app", "Loans")
+
+	if err := os.MkdirAll(code, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	for name, source := range map[string]string{
+		"LoanRepository.php":   `<?php namespace App\Loans; class LoanRepository {}`,
+		"MemberRepository.php": `<?php namespace App\Loans; class MemberRepository {}`,
+	} {
+		if err := os.WriteFile(filepath.Join(code, name), []byte(source), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	out, err := execute("", "scan", folder)
+
+	if err != nil || !strings.Contains(out, "and 1 pattern its code shows (offered unticked):\n  Repository pattern (2 classes, e.g. app/Loans/LoanRepository.php, app/Loans/MemberRepository.php)") {
+		t.Errorf("scan: %q, %v", out, err)
+	}
+
+	if out, _ = execute("", "scan", folder, "--no-patterns"); strings.Contains(out, "Repository pattern") {
+		t.Errorf("scan --no-patterns: %q", out)
+	}
+
+	if _, err = execute("", "add", folder, "--name", "Loans", "--no-git", "--yes"); err != nil {
+		t.Fatal(err)
+	}
+
+	evidence := map[string]string{}
+
+	for _, term := range fake.proposals[0].Terms {
+		evidence[term.Name] = term.Evidence
+	}
+
+	if evidence["Repository pattern"] != "2 classes, e.g. app/Loans/LoanRepository.php, app/Loans/MemberRepository.php" || evidence["Laravel"] != "" {
+		t.Errorf("terms %+v", fake.proposals[0].Terms)
+	}
+
+	if _, err = execute("", "add", folder, "--name", "Loans", "--no-patterns", "--no-git", "--yes"); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, term := range fake.proposals[1].Terms {
+		if term.Evidence != "" {
+			t.Errorf("--no-patterns sent %+v", term)
+		}
+	}
+}
+
 func TestProjectsAreListedForAChoice(t *testing.T) {
 	isolated(t)
 	fake := newProfilement(t)

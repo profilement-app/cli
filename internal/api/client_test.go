@@ -87,6 +87,15 @@ func TestProjectsAndSend(t *testing.T) {
 			t.Errorf("body lacks %s: %s", field, got.body)
 		}
 	}
+
+	// Without topics (--no-git) the lists are empty, not null, which the server refuses.
+	if _, err = client.Send(Proposal{Name: "Shop backend"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if body := (*requests)[2].body; !strings.Contains(body, `"terms":[]`) || !strings.Contains(body, `"tasks":[]`) {
+		t.Errorf("empty lists sent as %s", body)
+	}
 }
 
 func TestARedirectIsNeverFollowedSoTheTokenGoesNowhereElse(t *testing.T) {

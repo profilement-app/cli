@@ -17,6 +17,7 @@ import (
 	"github.com/profilement-app/cli/internal/config"
 	"github.com/profilement-app/cli/internal/describe"
 	"github.com/profilement-app/cli/internal/gitlog"
+	"github.com/profilement-app/cli/internal/patterns"
 	"github.com/profilement-app/cli/internal/prompt"
 	"github.com/profilement-app/cli/internal/scan"
 )
@@ -33,7 +34,8 @@ Usage:
   profilement login [--server URL] [--token-stdin]   connect this computer with your account (a token of the settings page)
   profilement logout                                 forget the token
   profilement whoami                                 show the account the token belongs to
-  profilement scan [FOLDER] [--json] [--description] show what would be sent (nothing is sent; --description: the text)
+  profilement scan [FOLDER] [--json] [--description] show what would be sent (nothing is sent; --description: the text,
+                   [--no-patterns]                   --no-patterns: without the patterns read from the PHP code)
   profilement topics [FOLDER] [--json]               list your Git topics, numbered as add and update offer them
   profilement projects [--json]                      list the projects update may name
   profilement add [FOLDER] [--name NAME]             propose a new project
@@ -51,6 +53,8 @@ Options of add and update:
                      without code blocks and secret-looking lines)
   --claude-notes     add the notes Claude Code keeps on the folder to the description (working notes: check them
                      with "scan --description --claude-notes" first)
+  --no-patterns      send no design and architecture patterns read from the PHP code (Repository, Decorator, CQRS …;
+                     each with how many classes show it and some of their files, offered unticked)
   --yes              ask nothing: the suggested topics, no questions (update needs --project once)
   --json             print the answer (review address) as JSON
 
@@ -274,6 +278,7 @@ func scanCommand(arguments []string, out io.Writer) error {
 	asJSON := flags.Bool("json", false, "print the terms as JSON")
 	showDescription := flags.Bool("description", false, "print the description add and update would send")
 	claudeNotes := flags.Bool("claude-notes", false, "with the notes Claude Code keeps on the folder")
+	noPatterns := flags.Bool("no-patterns", false, "without the patterns read from the PHP code")
 
 	if err := parseInterspersed(flags, arguments); err != nil {
 		return err
@@ -304,7 +309,7 @@ func scanCommand(arguments []string, out io.Writer) error {
 		return nil
 	}
 
-	terms, err := scan.Folder(folder)
+	terms, err := projectTerms(folder, !*noPatterns)
 
 	if err != nil {
 		return err
@@ -548,14 +553,41 @@ func printDescription(out io.Writer, description describe.Description) {
 	fmt.Fprintf(out, "Description: %d characters from %s.\n", len(description.Text), strings.Join(names, ", "))
 }
 
+// projectTerms are what the folder's files name and, unless left out, the patterns its PHP code shows.
+func projectTerms(folder string, withPatterns bool) ([]scan.Term, error) {
+	terms, err := scan.Folder(folder)
+
+	if err != nil || !withPatterns {
+		return terms, err
+	}
+
+	findings, err := patterns.Folder(folder)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for _, finding := range findings {
+		terms = append(terms, scan.Term{Name: finding.Name, File: finding.Files[0], Evidence: finding.Evidence})
+	}
+
+	return terms, nil
+}
+
 func printTerms(out io.Writer, terms []scan.Term) {
-	var used, dev []string
+	var used, dev, found []string
 
 	for _, term := range terms {
 		text := term.Name
 
 		if term.Version != "" {
 			text += " " + term.Version
+		}
+
+		if term.Evidence != "" {
+			found = append(found, fmt.Sprintf("%s (%s)", term.Name, term.Evidence))
+
+			continue
 		}
 
 		if term.Dev {
@@ -570,6 +602,16 @@ func printTerms(out io.Writer, terms []scan.Term) {
 	if len(dev) > 0 {
 		fmt.Fprintf(out, "and %d for its development only:\n  %s\n", len(dev), strings.Join(dev, ", "))
 	}
+
+	if len(found) > 0 {
+		noun := "patterns"
+
+		if len(found) == 1 {
+			noun = "pattern"
+		}
+
+		fmt.Fprintf(out, "and %d %s its code shows (offered unticked):\n  %s\n", len(found), noun, strings.Join(found, "\n  "))
+	}
 }
 
 func send(command string, arguments []string, ask *prompt.Prompter, out io.Writer) error {
@@ -583,6 +625,7 @@ func send(command string, arguments []string, ask *prompt.Prompter, out io.Write
 	descriptionFile := flags.String("description", "", "a text file to send as the project's description")
 	noDescription := flags.Bool("no-description", false, "send no description")
 	claudeNotes := flags.Bool("claude-notes", false, "add the notes Claude Code keeps on the folder to the description")
+	noPatterns := flags.Bool("no-patterns", false, "send no patterns read from the PHP code")
 	yes := flags.Bool("yes", false, "ask nothing")
 	asJSON := flags.Bool("json", false, "print the answer as JSON")
 
@@ -643,7 +686,7 @@ func send(command string, arguments []string, ask *prompt.Prompter, out io.Write
 		}
 	}
 
-	terms, err := scan.Folder(folder)
+	terms, err := projectTerms(folder, !*noPatterns)
 
 	if err != nil {
 		return err

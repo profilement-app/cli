@@ -25,7 +25,10 @@ say so when you hand over its address.
 ## 2. What the files name
 
 `profilement scan . --json` lists what the manifests, lock files, Dockerfiles, configuration files and the file types
-name, with versions. Read it; do not repeat these terms later.
+name, with versions. Read it; do not repeat these terms later. In PHP projects it also lists the design and
+architecture patterns the code builds, each with its `evidence` (how many classes, some files). Check a few of those
+files: when a pattern does not hold (a folder named "Aggregate" that only sums up data), tell the user, who unticks it
+on the review page; do not add patterns the scan already found.
 
 ## 3. What the files do not name
 
@@ -41,8 +44,9 @@ files (Terraform, Kubernetes, Helm, Ansible), CI files, and search the code for 
   a hosting platform, a Raspberry Pi, GitHub Actions, GitLab CI …);
 - **standards and protocols** it implements (OAuth 2.0, OpenID Connect, SAML, OpenAPI, JSON:API, WebSockets, Server-Sent
   Events, schema.org, accessibility standards …);
-- **methods that clearly shape the project** (only when the code plainly shows them: event sourcing, CQRS, hexagonal
-  architecture, microservices, test-driven development with a large test suite …).
+- **methods that clearly shape the project** (only when the code plainly shows them and the scan has not listed them:
+  event sourcing, CQRS, hexagonal architecture, microservices, test-driven development with a large test suite …;
+  in other languages than PHP also the design patterns the code builds).
 
 Only proper names and established terms someone writes in a CV — never vague words ("programming", "web", "backend"),
 never the project's own class or module names. Give each one the file that shows it, and a version only when a file

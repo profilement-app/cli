@@ -25,6 +25,8 @@ type Term struct {
 	Dev bool `json:"dev"`
 	// Kind is empty here (a skill); the API's terms take another kind from --extra.
 	Kind string `json:"kind,omitempty"`
+	// Evidence says why a term found in the code rather than named by a file applies (a pattern: "4 classes, e.g. …").
+	Evidence string `json:"evidence,omitempty"`
 }
 
 // skippedDirs are never searched: dependencies, build output, caches.

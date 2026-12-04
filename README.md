@@ -12,6 +12,15 @@ and which languages the project's files are written in. Dependency folders (`ven
 and so are the project's own packages (Composer's `path` repositories); a plugin is named by the label its lock entry
 gives. Your Git topics leave out merges and stashes.
 
+In PHP projects it also reads the **design and architecture patterns** the project's own code builds (not those its
+framework brings): Repository, Factory, Builder, Strategy, Decorator, Observer, Command, CQRS, Middleware, Pipeline,
+Specification, Value Object, Data Transfer Object, Template Method, Hexagonal and Clean Architecture, Domain-Driven
+Design, bounded contexts, domain events, Event Sourcing, retries, dead letter queues and more. It reads only the
+classes' declarations (names, namespaces, parents, interfaces, attributes, constructors, methods; tests and dependencies
+skipped), each rule needs a threshold, and each pattern is sent with its evidence (`Repository pattern: 4 classes, e.g.
+src/Loans/LoanRepository.php`), which the review page shows; patterns are offered unticked there. `--no-patterns`
+leaves them out.
+
 It also sends a **description**: the prose of the manifests' `description`, the README and `CLAUDE.md`, without code
 blocks, HTML and lines that look like secrets, at most 20,000 characters. Profilement looks for the kind of project,
 roles, industries and skills in it and offers them on the review page. `profilement scan --description` shows it;
@@ -57,7 +66,7 @@ Options of `add` and `update`: `--name NAME` (add), `--project CODE` (update), `
 list of `{"name", "version", "file", "dev", "kind"}`; `kind` is `skill` (the default), `classification` (a kind of
 project), `role` (your role in it) or `industry` (the customer's)), `--description FILE`, `--no-description`,
 `--claude-notes` (add the notes Claude Code keeps on the folder to the description: they are working notes and may hold
-what you would not send, so check them with `profilement scan --description --claude-notes` first), `--yes` (ask
+what you would not send, so check them with `profilement scan --description --claude-notes` first), `--no-patterns`, `--yes` (ask
 nothing; the suggested topics), `--json` (the answer as JSON). `profilement scan --json`, `profilement topics --json`
 and `profilement projects --json` print what they list as JSON.
 

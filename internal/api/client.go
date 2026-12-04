@@ -70,6 +70,9 @@ type Term struct {
 	// Kind is "classification", "role" or "industry" for what is no skill (a kind of project, a role in it, the
 	// customer's industry); empty: a skill.
 	Kind string `json:"kind,omitempty"`
+	// Evidence says why a term read from the code applies (a pattern: "4 classes, e.g. …"); the review page shows it
+	// and leaves such a term unticked.
+	Evidence string `json:"evidence,omitempty"`
 }
 
 // Kinds are the kinds a term may have besides a skill's (empty).
@@ -122,6 +125,15 @@ func (client *Client) Projects() ([]Project, error) {
 // Send sends a proposal; its review page is in the answer.
 func (client *Client) Send(proposal Proposal) (*Sent, error) {
 	var sent Sent
+
+	// The server wants lists, also empty ones (Go would send null for none).
+	if proposal.Terms == nil {
+		proposal.Terms = []Term{}
+	}
+
+	if proposal.Tasks == nil {
+		proposal.Tasks = []Task{}
+	}
 
 	return &sent, client.do(http.MethodPost, "/api/v1/project-imports", proposal, &sent)
 }
