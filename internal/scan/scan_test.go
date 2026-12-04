@@ -199,8 +199,8 @@ func TestFallbackNames(t *testing.T) {
 	}
 }
 
-// The packages of a Symfony middleware between Akeneo and Shopware (2026-12-04): each by the product Profilement's
-// catalog knows, not a bare part of the package name ("api-php-client", "extra-bundle").
+// Composer packages are named by the product Profilement's catalog knows, not by a bare part of the package name
+// ("api-php-client", "extra-bundle").
 func TestProductNamesOfComposerPackages(t *testing.T) {
 	cases := map[string]string{
 		"akeneo/api-php-client":             "Akeneo",
@@ -229,8 +229,8 @@ func TestProductNamesOfComposerPackages(t *testing.T) {
 	}
 }
 
-// A product's version comes from its own package, never from an add-on or a family member named after it (seen on the
-// same middleware: PHPStan 1.4.3 from phpstan/extension-installer, Doctrine 2.19 from doctrine/doctrine-bundle).
+// A product's version comes from its own package, never from an add-on or a family member named after it (PHPStan 1.4.3
+// from phpstan/extension-installer, Doctrine 2.19 from doctrine/doctrine-bundle).
 func TestAnAddOnGivesNoVersionToTheProductItIsNamedAfter(t *testing.T) {
 	merged := merge([]Term{
 		{Name: "PHPStan", Package: "phpstan/extension-installer", Version: "1.4.3", Dev: true},
