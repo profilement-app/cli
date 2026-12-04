@@ -67,7 +67,13 @@ type Term struct {
 	Version string `json:"version,omitempty"`
 	File    string `json:"file,omitempty"`
 	Dev     bool   `json:"dev"`
+	// Kind is "classification", "role" or "industry" for what is no skill (a kind of project, a role in it, the
+	// customer's industry); empty: a skill.
+	Kind string `json:"kind,omitempty"`
 }
+
+// Kinds are the kinds a term may have besides a skill's (empty).
+var Kinds = []string{"skill", "classification", "role", "industry"}
 
 // Task is a Git topic that becomes a task.
 type Task struct {
@@ -84,6 +90,9 @@ type Proposal struct {
 	Source  map[string]string `json:"source"`
 	Terms   []Term            `json:"terms"`
 	Tasks   []Task            `json:"tasks"`
+	// Description is what the project's texts say it is about (describe.Folder, or the user's own); Profilement looks
+	// for catalog entries in it.
+	Description string `json:"description,omitempty"`
 }
 
 // Sent is the answer to a proposal.

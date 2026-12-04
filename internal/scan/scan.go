@@ -23,6 +23,8 @@ type Term struct {
 	File string `json:"file"`
 	// Dev is true when only development needs it (require-dev, devDependencies).
 	Dev bool `json:"dev"`
+	// Kind is empty here (a skill); the API's terms take another kind from --extra.
+	Kind string `json:"kind,omitempty"`
 }
 
 // skippedDirs are never searched: dependencies, build output, caches.

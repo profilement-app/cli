@@ -10,6 +10,11 @@ It reads files only, no AI and no upload of code: the manifests and lock files (
 Dockerfiles and Compose files, the configuration files of tools (PHPStan, ESLint, Vite, GitHub Actions, GitLab CI …),
 and which languages the project's files are written in. Dependency folders (`vendor`, `node_modules` …) are skipped.
 
+It also sends a **description**: the prose of the manifests' `description`, the README and `CLAUDE.md`, without code
+blocks, HTML and lines that look like secrets, at most 20,000 characters. Profilement looks for the kind of project,
+roles, industries and skills in it and offers them on the review page. `profilement scan --description` shows it;
+`--description FILE` sends a text of your own instead, `--no-description` none.
+
 ## Install
 
 With [Cosyses](https://www.cosyses.app) (once released):
@@ -47,15 +52,19 @@ against `SHA256SUMS`, and put `profilement` on your `PATH`.
 
 Options of `add` and `update`: `--name NAME` (add), `--project CODE` (update), `--no-git`, `--author EMAIL`,
 `--topics LIST` (the topics without asking: `1,3-5`, `all`, `none`, `suggested`), `--extra FILE` (more terms, a JSON
-list of `{"name", "version", "file", "dev"}`), `--yes` (ask nothing; the suggested topics), `--json` (the answer as
-JSON). `profilement scan --json`, `profilement topics --json` and `profilement projects --json` print what they list
-as JSON.
+list of `{"name", "version", "file", "dev", "kind"}`; `kind` is `skill` (the default), `classification` (a kind of
+project), `role` (your role in it) or `industry` (the customer's)), `--description FILE`, `--no-description`,
+`--claude-notes` (add the notes Claude Code keeps on the folder to the description: they are working notes and may hold
+what you would not send, so check them with `profilement scan --description --claude-notes` first), `--yes` (ask
+nothing; the suggested topics), `--json` (the answer as JSON). `profilement scan --json`, `profilement topics --json`
+and `profilement projects --json` print what they list as JSON.
 
 ## Claude Code plugin
 
 The plugin lets Claude do the same from a Claude Code session in the project's folder, and add what files alone
 cannot tell: the external services, integrated systems, platforms and protocols the code shows (Stripe, SAP, AWS,
-OAuth 2.0 …). It uses the CLI above (install and `profilement login` first); Claude never sees your token.
+OAuth 2.0 …), the kind of project, your role and the industry, and a short business description it writes and shows you
+first (without prices, hours, names or anything internal). It uses the CLI above (install and `profilement login` first); Claude never sees your token.
 
 ```
 /plugin install profilement --marketplace profilement-app/cli

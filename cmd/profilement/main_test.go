@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -76,6 +77,8 @@ func isolated(t *testing.T) string {
 	t.Setenv("PROFILEMENT_URL", "")
 	t.Setenv("PROFILEMENT_TOKEN", "")
 	t.Setenv("PROFILEMENT_INSECURE_TLS", "")
+	// No notes of the computer's own Claude Code.
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 
 	return path
 }
@@ -388,6 +391,101 @@ func TestExtraTermsAndPresetTopicsSendWithoutQuestions(t *testing.T) {
 
 	if _, err = execute("", "add", folder, "--name", "Shop", "--topics", "9", "--yes"); err == nil || !strings.Contains(err.Error(), "--topics") {
 		t.Errorf("wrong topic: %v", err)
+	}
+}
+
+func TestKindsAndTheDescriptionAreSentAndCanBeLeftOut(t *testing.T) {
+	isolated(t)
+	fake := newProfilement(t)
+	signedInTo(t, fake)
+	folder := project(t)
+
+	if err := os.WriteFile(filepath.Join(folder, "README.md"), []byte("# Shop backend\n\nAn online shop's backend for a retailer.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	extra := filepath.Join(t.TempDir(), "extra.json")
+
+	if err := os.WriteFile(extra, []byte(`[{"name": "Online Shop", "kind": "classification"}, {"name": "Laravel", "kind": "skill"}, {"name": "Retail", "kind": "industry"}]`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := execute("", "add", folder, "--name", "Shop", "--extra", extra, "--no-git", "--yes")
+
+	if err != nil || len(fake.proposals) != 1 {
+		t.Fatalf("add: %q, %v", out, err)
+	}
+
+	kinds := map[string]string{}
+
+	for _, term := range fake.proposals[0].Terms {
+		kinds[term.Name] = term.Kind
+	}
+
+	// "skill" is the default kind and sent as none; a skill the scan found is not sent twice.
+	if kinds["Online Shop"] != "classification" || kinds["Retail"] != "industry" || kinds["Laravel"] != "" || len(fake.proposals[0].Terms) != 5 {
+		t.Errorf("terms %+v", fake.proposals[0].Terms)
+	}
+
+	if fake.proposals[0].Description != "# Shop backend\n\nAn online shop's backend for a retailer." || !strings.Contains(out, "Description: 56 characters from README.md.") {
+		t.Errorf("description %q, output %q", fake.proposals[0].Description, out)
+	}
+
+	// Left out, or a text of one's own.
+	own := filepath.Join(t.TempDir(), "about.txt")
+
+	if err := os.WriteFile(own, []byte(" A shop backend. \n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err = execute("", "add", folder, "--name", "Shop", "--no-description", "--no-git", "--yes"); err != nil || fake.proposals[1].Description != "" {
+		t.Errorf("--no-description: %v %q", err, fake.proposals[1].Description)
+	}
+
+	if _, err = execute("", "add", folder, "--name", "Shop", "--description", own, "--no-git", "--yes"); err != nil || fake.proposals[2].Description != "A shop backend." {
+		t.Errorf("--description: %v %q", err, fake.proposals[2].Description)
+	}
+
+	// An unknown kind is refused before anything is sent.
+	if err := os.WriteFile(extra, []byte(`[{"name": "Retail", "kind": "sector"}]`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err = execute("", "add", folder, "--name", "Shop", "--extra", extra, "--yes"); err == nil || !strings.Contains(err.Error(), `kind "sector"`) || len(fake.proposals) != 3 {
+		t.Errorf("unknown kind: %v", err)
+	}
+}
+
+func TestClaudeCodesNotesAreOnlyAddedWhenAskedFor(t *testing.T) {
+	isolated(t)
+	fake := newProfilement(t)
+	signedInTo(t, fake)
+	folder := project(t)
+	slug := regexp.MustCompile(`[^A-Za-z0-9]`).ReplaceAllString(folder, "-")
+	memory := filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "projects", slug, "memory")
+
+	if err := os.MkdirAll(memory, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(memory, "overview.md"), []byte("---\nname: overview\n---\nA note on the project.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if out, err := execute("", "scan", folder, "--description"); err != nil || strings.Contains(out, "A note on the project.") {
+		t.Errorf("scan without --claude-notes: %q, %v", out, err)
+	}
+
+	if out, err := execute("", "scan", folder, "--description", "--claude-notes"); err != nil || !strings.Contains(out, "A note on the project.") {
+		t.Errorf("scan --claude-notes: %q, %v", out, err)
+	}
+
+	if _, err := execute("", "add", folder, "--name", "Shop", "--no-git", "--yes"); err != nil || strings.Contains(fake.proposals[0].Description, "A note") {
+		t.Errorf("add without --claude-notes: %v %q", err, fake.proposals[0].Description)
+	}
+
+	if _, err := execute("", "add", folder, "--name", "Shop", "--claude-notes", "--no-git", "--yes"); err != nil || !strings.Contains(fake.proposals[1].Description, "A note on the project.") {
+		t.Errorf("add --claude-notes: %v %q", err, fake.proposals[1].Description)
 	}
 }
 

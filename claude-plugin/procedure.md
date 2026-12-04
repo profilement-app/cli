@@ -48,9 +48,34 @@ Only proper names and established terms someone writes in a CV — never vague w
 never the project's own class or module names. Give each one the file that shows it, and a version only when a file
 states one. Usually 5 to 30 terms; none when there is nothing beyond the scan.
 
+Beyond skills, name what kind of project it is, the user's role in it and the customer's industry, each with a `kind`:
+
+- `"classification"`: the kind of project (online shop, middleware, data migration, mobile app, internal tool,
+  e-commerce integration …);
+- `"role"`: what the user did in it (backend developer, software architect, DevOps engineer, technical lead …), from
+  their commits and what you know of their work on it — ask when unsure;
+- `"industry"`: the customer's industry or market (retail, logistics, insurance, banking …), only when the
+  project's texts make it plain.
+
 Write them as a JSON list into a file **outside the project** (for example `/tmp/profilement-extra.json`, with the
 Write tool), each `{"name": "Stripe", "version": "", "file": "app/Services/Payments.php", "dev": false}` — `dev` true for
-what only development uses. Tell the user in a few words what you found beyond the scan.
+what only development uses — or `{"name": "Middleware", "kind": "classification"}`. Tell the user in a few words what
+you found beyond the scan.
+
+## 3b. The description
+
+By default the tool sends the prose of the manifests' description, the README and `CLAUDE.md` (no code blocks, no
+lines that look like secrets; `profilement scan . --description` shows it). Profilement finds kinds of project, roles,
+industries and skills in it. When these texts say little about what the project is for, or you know more from working
+on it (your own notes on this folder included), write a better one instead: **a short business description**, 5 to 15
+sentences — what the project does and for whom (the kind of business, not the customer's name unless the user wants
+it), the systems it connects, the user's part in it, the main technical choices.
+
+Never put into it: prices, hours, invoices, order or ticket numbers, people's names, internal decisions or disputes,
+addresses, credentials, URLs of internal systems, anything the user would not show a future employer. Show it to the
+user, change what they ask, and write it into a file **outside the project** (for example
+`/tmp/profilement-description.txt`). Do not send Claude Code's own notes as they are (`--claude-notes`): they are
+working notes.
 
 ## 4. The Git topics
 
@@ -68,14 +93,17 @@ numbers. Only their titles, dates and commit counts are sent. Without a reposito
 
 ## 6. Send
 
-Summarize: the project, the number of terms from the files and from your search (name the latter), the chosen topics.
-After the user agrees, run one command:
+Summarize: the project, the number of terms from the files and from your search (name the latter, and the kinds of
+project, roles and industries), the description (the files' or yours), the chosen topics. After the user agrees, run
+one command:
 
 ```
-profilement add . --name "<name>" --extra /tmp/profilement-extra.json --topics "<numbers|suggested|none>" --yes --json
-profilement update . --project <code> --extra /tmp/profilement-extra.json --topics "<numbers|suggested|none>" --yes --json
+profilement add . --name "<name>" --extra /tmp/profilement-extra.json --description /tmp/profilement-description.txt --topics "<numbers|suggested|none>" --yes --json
+profilement update . --project <code> --extra /tmp/profilement-extra.json --description /tmp/profilement-description.txt --topics "<numbers|suggested|none>" --yes --json
 ```
 
-(Leave `--extra` out without extra terms, `--topics` out without a repository.) The answer is JSON with `review_url`:
-give the user that address and tell them to choose the customer (for a new project), untick what does not apply and
-press "Apply" there — nothing is added before.
+(Leave `--extra` out without extra terms, `--description` out to send the files' texts, `--topics` out without a
+repository; `--no-description` sends none.) The answer is JSON with `review_url`: give the user that address and tell
+them to choose the customer (for a new project), untick what does not apply and press "Apply" there — nothing is added
+before. The review page also offers the kinds of project, roles and industries it found, and the skills the
+description names.

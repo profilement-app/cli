@@ -10,10 +10,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/profilement-app/cli/internal/api"
 	"github.com/profilement-app/cli/internal/config"
+	"github.com/profilement-app/cli/internal/describe"
 	"github.com/profilement-app/cli/internal/gitlog"
 	"github.com/profilement-app/cli/internal/prompt"
 	"github.com/profilement-app/cli/internal/scan"
@@ -31,7 +33,7 @@ Usage:
   profilement login [--server URL] [--token-stdin]   connect this computer with your account (a token of the settings page)
   profilement logout                                 forget the token
   profilement whoami                                 show the account the token belongs to
-  profilement scan [FOLDER] [--json]                 show what would be sent (nothing is sent)
+  profilement scan [FOLDER] [--json] [--description] show what would be sent (nothing is sent; --description: the text)
   profilement topics [FOLDER] [--json]               list your Git topics, numbered as add and update offer them
   profilement projects [--json]                      list the projects update may name
   profilement add [FOLDER] [--name NAME]             propose a new project
@@ -42,7 +44,13 @@ Options of add and update:
   --no-git           send no Git topics
   --author EMAIL     whose commits become topics (default: git config user.email)
   --topics LIST      the topics to send without asking: numbers like 1,3-5, "all", "none", "suggested"
-  --extra FILE       more terms to send, a JSON list like [{"name": "Stripe", "version": "", "file": "config/services.php"}]
+  --extra FILE       more terms to send, a JSON list like [{"name": "Stripe", "version": "", "file": "config/services.php"}];
+                     "kind": "classification", "role" or "industry" for what is no skill
+  --description FILE send this text as the project's description instead of the collected one
+  --no-description   send no description (by default the manifests' description, the README and CLAUDE.md,
+                     without code blocks and secret-looking lines)
+  --claude-notes     add the notes Claude Code keeps on the folder to the description (working notes: check them
+                     with "scan --description --claude-notes" first)
   --yes              ask nothing: the suggested topics, no questions (update needs --project once)
   --json             print the answer (review address) as JSON
 
@@ -264,6 +272,8 @@ func parseInterspersed(flags *flag.FlagSet, arguments []string) error {
 func scanCommand(arguments []string, out io.Writer) error {
 	flags := flag.NewFlagSet("scan", flag.ContinueOnError)
 	asJSON := flags.Bool("json", false, "print the terms as JSON")
+	showDescription := flags.Bool("description", false, "print the description add and update would send")
+	claudeNotes := flags.Bool("claude-notes", false, "with the notes Claude Code keeps on the folder")
 
 	if err := parseInterspersed(flags, arguments); err != nil {
 		return err
@@ -273,6 +283,25 @@ func scanCommand(arguments []string, out io.Writer) error {
 
 	if err != nil {
 		return err
+	}
+
+	if *showDescription {
+		description := describe.Folder(folder, notesDir(*claudeNotes))
+
+		if *asJSON {
+			encoder := json.NewEncoder(out)
+			encoder.SetIndent("", "  ")
+
+			return encoder.Encode(description)
+		}
+
+		printDescription(out, description)
+
+		if description.Text != "" {
+			fmt.Fprintf(out, "\n%s\n", description.Text)
+		}
+
+		return nil
 	}
 
 	terms, err := scan.Folder(folder)
@@ -289,6 +318,7 @@ func scanCommand(arguments []string, out io.Writer) error {
 	}
 
 	printTerms(out, terms)
+	printDescription(out, describe.Folder(folder, notesDir(*claudeNotes)))
 
 	if gitlog.IsRepository(folder) {
 		if commits, err := gitlog.Commits(folder, gitlog.UserEmail(folder)); err == nil {
@@ -431,6 +461,14 @@ func extraTerms(path string) ([]api.Term, error) {
 	var kept []api.Term
 
 	for _, term := range terms {
+		if term.Kind == "skill" {
+			term.Kind = ""
+		}
+
+		if term.Kind != "" && !slices.Contains(api.Kinds, term.Kind) {
+			return nil, fmt.Errorf("%s: %q has the kind %q (one of %s, or none for a skill)", path, term.Name, term.Kind, strings.Join(api.Kinds[1:], ", "))
+		}
+
 		if term.Name = strings.TrimSpace(term.Name); term.Name != "" {
 			kept = append(kept, term)
 		}
@@ -439,22 +477,75 @@ func extraTerms(path string) ([]api.Term, error) {
 	return kept, nil
 }
 
-// withExtra adds the extra terms the scan did not find (by name, case aside; a found term keeps its own data).
+// withExtra adds the extra terms the scan did not find (by kind and name, case aside; a found term keeps its own data).
 func withExtra(terms, extra []api.Term) []api.Term {
 	known := map[string]bool{}
+	key := func(term api.Term) string { return term.Kind + ":" + strings.ToLower(term.Name) }
 
 	for _, term := range terms {
-		known[strings.ToLower(term.Name)] = true
+		known[key(term)] = true
 	}
 
 	for _, term := range extra {
-		if !known[strings.ToLower(term.Name)] {
-			known[strings.ToLower(term.Name)] = true
+		if !known[key(term)] {
+			known[key(term)] = true
 			terms = append(terms, term)
 		}
 	}
 
 	return terms
+}
+
+// notesDir is Claude Code's folder when its notes are asked for (--claude-notes), else none.
+func notesDir(asked bool) string {
+	if !asked {
+		return ""
+	}
+
+	return describe.ClaudeDir()
+}
+
+// projectDescription is what is sent as the project's description: the file given, else what the project's texts
+// say (describe.Folder; Claude Code's notes with --claude-notes), with the sources named; none with --no-description.
+func projectDescription(folder, file string, none, claudeNotes bool) (describe.Description, error) {
+	if none {
+		return describe.Description{}, nil
+	}
+
+	if file == "" {
+		return describe.Folder(folder, notesDir(claudeNotes)), nil
+	}
+
+	content, err := os.ReadFile(file)
+
+	if err != nil {
+		return describe.Description{}, err
+	}
+
+	text := strings.TrimSpace(string(content))
+
+	if len(text) > describe.MaxLength {
+		return describe.Description{}, fmt.Errorf("%s has %d characters, at most %d are sent", file, len(text), describe.MaxLength)
+	}
+
+	return describe.Description{Text: text, Sources: []describe.Source{{Name: filepath.Base(file), Characters: len(text)}}}, nil
+}
+
+// printDescription says where the description comes from and how long it is.
+func printDescription(out io.Writer, description describe.Description) {
+	if description.Text == "" {
+		fmt.Fprintln(out, "No description (README, CLAUDE.md, the manifests' description).")
+
+		return
+	}
+
+	var names []string
+
+	for _, source := range description.Sources {
+		names = append(names, source.Name)
+	}
+
+	fmt.Fprintf(out, "Description: %d characters from %s.\n", len(description.Text), strings.Join(names, ", "))
 }
 
 func printTerms(out io.Writer, terms []scan.Term) {
@@ -489,6 +580,9 @@ func send(command string, arguments []string, ask *prompt.Prompter, out io.Write
 	author := flags.String("author", "", "whose commits become topics")
 	topicsChoice := flags.String("topics", "", "the topics to send without asking")
 	extraFile := flags.String("extra", "", "a JSON file with more terms")
+	descriptionFile := flags.String("description", "", "a text file to send as the project's description")
+	noDescription := flags.Bool("no-description", false, "send no description")
+	claudeNotes := flags.Bool("claude-notes", false, "add the notes Claude Code keeps on the folder to the description")
 	yes := flags.Bool("yes", false, "ask nothing")
 	asJSON := flags.Bool("json", false, "print the answer as JSON")
 
@@ -508,6 +602,12 @@ func send(command string, arguments []string, ask *prompt.Prompter, out io.Write
 		if extra, err = extraTerms(*extraFile); err != nil {
 			return err
 		}
+	}
+
+	description, err := projectDescription(folder, *descriptionFile, *noDescription, *claudeNotes)
+
+	if err != nil {
+		return err
 	}
 
 	settings, err := signedIn()
@@ -562,6 +662,9 @@ func send(command string, arguments []string, ask *prompt.Prompter, out io.Write
 		fmt.Fprintf(out, "and %d more from %s.\n", len(proposal.Terms)-before, *extraFile)
 	}
 
+	printDescription(out, description)
+	proposal.Description = description.Text
+
 	if !*noGit && gitlog.IsRepository(folder) {
 		proposal.Source["remote"], proposal.Source["branch"] = gitlog.Remote(folder), gitlog.Branch(folder)
 
@@ -571,7 +674,13 @@ func send(command string, arguments []string, ask *prompt.Prompter, out io.Write
 	}
 
 	if !*yes {
-		confirmed, err := ask.Confirm(fmt.Sprintf("\nSend %d terms and %d topics to %s?", len(proposal.Terms), len(proposal.Tasks), settings.Server), true)
+		what := fmt.Sprintf("%d terms and %d topics", len(proposal.Terms), len(proposal.Tasks))
+
+		if proposal.Description != "" {
+			what = fmt.Sprintf("%d terms, %d topics and the description", len(proposal.Terms), len(proposal.Tasks))
+		}
+
+		confirmed, err := ask.Confirm(fmt.Sprintf("\nSend %s to %s?", what, settings.Server), true)
 
 		if err != nil || !confirmed {
 			fmt.Fprintln(out, "Nothing was sent.")
