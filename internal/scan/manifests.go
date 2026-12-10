@@ -141,7 +141,9 @@ func composer(path, relative string) []Term {
 		lower := strings.ToLower(item.Name)
 		name, known := knownName("composer", lower)
 
-		if direct[lower] || own[lower] || !known {
+		// Symfony's components are what other frameworks are built on (Laravel's Request is Symfony's): a project's
+		// code importing them makes no Symfony project; Symfony itself is required directly.
+		if direct[lower] || own[lower] || !known || strings.HasPrefix(lower, "symfony/") {
 			continue
 		}
 
@@ -578,10 +580,11 @@ func csproj(path, relative string) []Term {
 	return terms
 }
 
-// cargo reads Cargo.toml: the dependencies, the dev-dependencies.
+// cargo reads Cargo.toml: the dependencies, the dev-dependencies, with the exact versions of Cargo.lock.
 func cargo(path, relative string) []Term {
 	sections := tomlSections(readFile(path))
 	terms := []Term{{Name: "Rust", File: relative}, {Name: "Cargo", File: relative, Dev: true}}
+	locked := cargoLocked(path)
 
 	cargoSections := map[string]bool{"dependencies": false, "dev-dependencies": true, "build-dependencies": true}
 
@@ -590,9 +593,60 @@ func cargo(path, relative string) []Term {
 
 		for _, match := range tomlKeyValue.FindAllStringSubmatch(sections[section], -1) {
 			lower := strings.ToLower(match[1])
-			terms = append(terms, Term{Name: displayName("cargo", lower), Package: lower, Version: versionOf(match[2]), File: relative, Dev: dev})
+			version := lockedVersion(locked[lower], versionOf(match[2]))
+
+			// Not through addOns: "mysql", "postgres" and "redis" are also Docker images, whose tags are the products'.
+			if cargoClients[lower] {
+				version = ""
+			}
+
+			terms = append(terms, Term{Name: displayName("cargo", lower), Package: lower, Version: version, File: relative, Dev: dev})
 		}
 	}
 
 	return terms
+}
+
+// cargoClients are crates named after a product they talk to or a format, whose versions are their own (mysql 28 is no
+// MySQL 28).
+var cargoClients = map[string]bool{
+	"serde_json": true, "mysql": true, "mysql_async": true, "rusqlite": true, "postgres": true, "tokio-postgres": true,
+	"redis": true,
+}
+
+var cargoLockPackage = regexp.MustCompile(`(?m)^\[\[package\]\]\s*\nname\s*=\s*"([^"]+)"\s*\nversion\s*=\s*"([^"]+)"`)
+
+// cargoLocked are the versions Cargo.lock pins per crate (a crate may be there in several versions); the lock beside
+// Cargo.toml, else a workspace's one folder up.
+func cargoLocked(path string) map[string][]string {
+	content := readFile(sibling(path, "Cargo.lock"))
+
+	if content == "" {
+		content = readFile(filepath.Join(filepath.Dir(filepath.Dir(path)), "Cargo.lock"))
+	}
+
+	locked := map[string][]string{}
+
+	for _, match := range cargoLockPackage.FindAllStringSubmatch(content, -1) {
+		name := strings.ToLower(match[1])
+		locked[name] = append(locked[name], match[2])
+	}
+
+	return locked
+}
+
+// lockedVersion is the locked version the constraint asks for ("1" → "1.0.228"): the first one starting with it, the
+// only one when there is one, else the constraint's own.
+func lockedVersion(versions []string, constraint string) string {
+	for _, version := range versions {
+		if constraint == "" || version == constraint || strings.HasPrefix(version, constraint+".") {
+			return version
+		}
+	}
+
+	if len(versions) == 1 && constraint == "" {
+		return versions[0]
+	}
+
+	return constraint
 }

@@ -59,6 +59,8 @@ var toolFolders = map[string]struct {
 	".git": {"Git", true}, ".ddev": {"DDEV", true}, ".lando": {"Lando", true}, ".husky": {"Husky", true},
 	".storybook": {"Storybook", true}, ".terraform": {"Terraform", true}, ".devcontainer": {"Dev Containers", true},
 	".circleci": {"CircleCI", true}, ".claude": {"Claude Code", true},
+	// A plugin for Claude Code is part of the product, not of its development.
+	".claude-plugin": {"Claude Code", false},
 }
 
 // toolsByFile are the tools a file's name says are used.

@@ -51,6 +51,8 @@ var knownNames = map[string]map[string]string{
 		"symfony/sendgrid-mailer": "SendGrid", "symfony/mailchimp-mailer": "Mailchimp", "symfony/amazon-mailer": "Amazon SES",
 		"symfony/mailgun-mailer": "Mailgun", "symfony/postmark-mailer": "Postmark", "symfony/brevo-mailer": "Brevo",
 		"symfony/mailjet-mailer": "Mailjet", "symfony/amqp-messenger": "RabbitMQ", "symfony/redis-messenger": "Redis",
+		"fakerphp/faker": "Faker", "laravel/pail": "Laravel Pail", "nunomaduro/collision": "Collision",
+		"nikic/php-parser": "PHP-Parser",
 	},
 	"npm": {
 		"react": "React", "react-dom": "React", "vue": "Vue.js", "@angular/core": "Angular", "svelte": "Svelte", "next": "Next.js",
@@ -75,7 +77,7 @@ var knownNames = map[string]map[string]string{
 		"hapi": "hapi", "@hapi/hapi": "hapi", "pg": "PostgreSQL", "mysql2": "MySQL", "redis": "Redis", "ioredis": "Redis",
 		"kafkajs": "Apache Kafka", "amqplib": "RabbitMQ", "openai": "OpenAI API", "@anthropic-ai/sdk": "Anthropic API",
 		"@sentry/browser": "Sentry", "@sentry/node": "Sentry", "@tailwindcss/*": "Tailwind CSS", "font-awesome": "Font Awesome",
-		"@fortawesome/*": "Font Awesome",
+		"@fortawesome/*": "Font Awesome", "@tiptap/*": "Tiptap",
 	},
 	"pypi": {
 		"django": "Django", "flask": "Flask", "fastapi": "FastAPI", "pandas": "pandas", "numpy": "NumPy", "scipy": "SciPy",
@@ -118,7 +120,10 @@ var knownNames = map[string]map[string]string{
 	},
 	"cargo": {
 		"tokio": "Tokio", "serde": "Serde", "actix-web": "Actix Web", "axum": "Axum", "rocket": "Rocket", "diesel": "Diesel",
-		"sqlx": "SQLx", "clap": "clap", "reqwest": "reqwest",
+		"sqlx": "SQLx", "clap": "clap", "reqwest": "reqwest", "hyper": "Hyper",
+		// Clients of a database or format (cargoClients: their versions are the crates' own).
+		"serde_json": "Serde", "mysql": "MySQL", "mysql_async": "MySQL", "rusqlite": "SQLite", "postgres": "PostgreSQL",
+		"tokio-postgres": "PostgreSQL", "redis": "Redis",
 	},
 }
 

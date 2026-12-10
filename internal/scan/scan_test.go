@@ -317,6 +317,36 @@ func TestDDEVTheJustfileAndCDNs(t *testing.T) {
 	}
 }
 
+func TestCargoLockAndDatabaseClients(t *testing.T) {
+	found := byName(t, write(t, map[string]string{
+		"Cargo.toml": "[package]\nname = \"x\"\n\n[dependencies]\nserde = { version = \"1\", features = [\"derive\"] }\ntokio = \"1.54\"\nmysql = \"28\"\n",
+		"Cargo.lock": "version = 4\n\n[[package]]\nname = \"serde\"\nversion = \"0.9.15\"\n\n[[package]]\nname = \"serde\"\nversion = \"1.0.228\"\n\n" +
+			"[[package]]\nname = \"tokio\"\nversion = \"1.54.1\"\n\n[[package]]\nname = \"mysql\"\nversion = \"28.0.4\"\n",
+		"compose.yaml":                    "services:\n  db:\n    image: mysql:8.4\n",
+		".claude-plugin/marketplace.json": "{}",
+	}))
+
+	// The locked version the constraint asks for, of several.
+	expect(t, found, "Serde", "1.0.228", false)
+	expect(t, found, "Tokio", "1.54.1", false)
+	// The crate's version is no MySQL version; the image's is.
+	expect(t, found, "MySQL", "8.4", false)
+	expect(t, found, "Claude Code", "", false)
+}
+
+func TestIndirectSymfonyComponentsDoNotCount(t *testing.T) {
+	found := byName(t, write(t, map[string]string{
+		"composer.json": `{"require": {"laravel/framework": "^13.0"}, "autoload": {"psr-4": {"App\\": "app/"}}}`,
+		"composer.lock": `{"packages": [{"name": "laravel/framework", "version": "13.45.0"},
+			{"name": "symfony/http-foundation", "version": "8.2.0", "autoload": {"psr-4": {"Symfony\\Component\\HttpFoundation\\": ""}}}]}`,
+		"app/Controller.php": "<?php\nuse Symfony\\Component\\HttpFoundation\\Response;\n",
+	}))
+
+	if _, ok := found["Symfony"]; ok {
+		t.Error("a Laravel project importing a Symfony component became a Symfony project")
+	}
+}
+
 func TestDDEVWithoutItsDatabase(t *testing.T) {
 	found := byName(t, write(t, map[string]string{
 		".ddev/config.yaml": "database:\n  type: postgres\n  version: \"16\"\nomit_containers: [db, ddev-ssh-agent]\n",
