@@ -45,6 +45,7 @@ var skippedDirs = map[string]bool{
 func Folder(root string) ([]Finding, error) {
 	var classes []phpClass
 	var configs []configFile
+	var paths []string
 	files := 0
 
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
@@ -61,8 +62,6 @@ func Folder(root string) ([]Finding, error) {
 		}
 
 		name := entry.Name()
-		relative, _ := filepath.Rel(root, path)
-		relative = filepath.ToSlash(relative)
 
 		switch {
 		case strings.HasSuffix(name, ".php") && !strings.HasSuffix(name, "Test.php") && !strings.HasSuffix(name, ".blade.php"):
@@ -71,15 +70,9 @@ func Folder(root string) ([]Finding, error) {
 			}
 
 			files++
-			source, ok := readSmall(path)
-
-			if ok {
-				classes = append(classes, parseFile(source, relative)...)
-			}
+			paths = append(paths, path)
 		case strings.HasSuffix(name, ".yaml") || strings.HasSuffix(name, ".yml") || strings.HasSuffix(name, ".xml"):
-			if source, ok := readSmall(path); ok {
-				configs = append(configs, configFile{relative, source})
-			}
+			paths = append(paths, path)
 		}
 
 		return nil
@@ -87,6 +80,23 @@ func Folder(root string) ([]Finding, error) {
 
 	if err != nil {
 		return nil, err
+	}
+
+	for _, path := range withoutIgnored(root, paths) {
+		source, ok := readSmall(path)
+
+		if !ok {
+			continue
+		}
+
+		relative, _ := filepath.Rel(root, path)
+		relative = filepath.ToSlash(relative)
+
+		if strings.HasSuffix(path, ".php") {
+			classes = append(classes, parseFile(source, relative)...)
+		} else {
+			configs = append(configs, configFile{relative, source})
+		}
 	}
 
 	return Find(classes, configs), nil

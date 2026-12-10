@@ -43,6 +43,12 @@ var knownNames = map[string]map[string]string{
 		"friendsofsymfony/rest-bundle": "FOSRestBundle", "lexik/jwt-authentication-bundle": "JWT",
 		"sylius/*": "Sylius", "pimcore/*": "Pimcore", "spryker/*": "Spryker", "oro/*": "OroPlatform",
 		"guzzlehttp/*": "Guzzle", "symfony/monolog-bundle": "Monolog", "php-http/*": "HTTPlug",
+		// Magento's modules, themes and language packs (also its community's translations) belong to Magento.
+		"magento/*": "Magento", "community-engineering/language-*": "Magento",
+		"allure-framework/*": "Allure Report", "se/selenium-server-standalone": "Selenium",
+		"php-webdriver/webdriver": "Selenium", "facebook/webdriver": "Selenium",
+		"codeception/*": "Codeception", "laravel/ui": "Laravel UI", "maatwebsite/excel": "Laravel Excel",
+		"yajra/laravel-datatables*": "Laravel DataTables", "socialiteproviders/*": "Laravel Socialite",
 		// The PHP standards a project programs against (its code imports their interfaces).
 		"psr/log": "PSR-3", "psr/cache": "PSR-6", "psr/http-message": "PSR-7", "psr/container": "PSR-11", "psr/link": "PSR-13",
 		"psr/event-dispatcher": "PSR-14", "psr/http-server-handler": "PSR-15", "psr/http-server-middleware": "PSR-15",
@@ -77,7 +83,8 @@ var knownNames = map[string]map[string]string{
 		"hapi": "hapi", "@hapi/hapi": "hapi", "pg": "PostgreSQL", "mysql2": "MySQL", "redis": "Redis", "ioredis": "Redis",
 		"kafkajs": "Apache Kafka", "amqplib": "RabbitMQ", "openai": "OpenAI API", "@anthropic-ai/sdk": "Anthropic API",
 		"@sentry/browser": "Sentry", "@sentry/node": "Sentry", "@tailwindcss/*": "Tailwind CSS", "font-awesome": "Font Awesome",
-		"@fortawesome/*": "Font Awesome", "@tiptap/*": "Tiptap",
+		"@fortawesome/*": "Font Awesome", "@tiptap/*": "Tiptap", "@types/*": "TypeScript", "@elastic/*": "Elasticsearch",
+		"helmet": "Helmet", "cors": "CORS",
 	},
 	"pypi": {
 		"django": "Django", "flask": "Flask", "fastapi": "FastAPI", "pandas": "pandas", "numpy": "NumPy", "scipy": "SciPy",
@@ -138,7 +145,7 @@ var addOns = map[string]bool{
 	"kafkajs": true, "amqplib": true, "openai": true, "@anthropic-ai/sdk": true, "anthropic": true,
 	// Symfony's packages with versions of their own (its components share Symfony's).
 	"symfony/flex": true, "symfony/maker-bundle": true, "symfony/monolog-bundle": true, "symfony/webpack-encore-bundle": true,
-	"symfony/stimulus-bundle": true, "symfony/panther": true,
+	"symfony/stimulus-bundle": true, "symfony/panther": true, "php-webdriver/webdriver": true, "facebook/webdriver": true, "cors": true,
 	// The standards' interface packages (psr/log 3 is no PSR-3 version) and Symfony's bridges to services.
 	"psr/log": true, "psr/cache": true, "psr/http-message": true, "psr/container": true, "psr/link": true,
 	"psr/event-dispatcher": true, "psr/http-server-handler": true, "psr/http-server-middleware": true,
@@ -151,7 +158,7 @@ var addOns = map[string]bool{
 // otherVersions are families whose packages have version numbers of their own (doctrine/doctrine-bundle 2.19 beside
 // doctrine/orm 3.7, phpstan/extension-installer 1.4 beside phpstan/phpstan 2.1, symfony/polyfill-mbstring 1.33 beside
 // Symfony 7): only a package knownNames names exactly gives the product's version.
-var otherVersions = []string{"doctrine/", "akeneo/", "phpstan/", "phpdocumentor/", "league/flysystem", "sentry/", "pimcore/", "spryker/", "oro/", "symfony/polyfill", "guzzlehttp/", "php-http/", "@tailwindcss/", "@fortawesome/"}
+var otherVersions = []string{"doctrine/", "akeneo/", "phpstan/", "phpdocumentor/", "league/flysystem", "sentry/", "pimcore/", "spryker/", "oro/", "symfony/polyfill", "guzzlehttp/", "php-http/", "@tailwindcss/", "@fortawesome/", "magento/", "community-engineering/", "allure-framework/", "codeception/", "yajra/", "socialiteproviders/", "@types/", "@elastic/"}
 
 // versionless says a package's version is not its product's (addOns, otherVersions).
 func versionless(pkg string) bool {

@@ -55,6 +55,9 @@ func composer(path, relative string) []Term {
 		Dist    struct {
 			Type string `json:"type"`
 		} `json:"dist"`
+		Source struct {
+			URL string `json:"url"`
+		} `json:"source"`
 		// Extra is free-form; only its "label" is read (lockedLabel()).
 		Extra    json.RawMessage `json:"extra"`
 		Autoload json.RawMessage `json:"autoload"`
@@ -67,7 +70,8 @@ func composer(path, relative string) []Term {
 
 	locked := map[string]string{}
 	labels := map[string]string{}
-	// own are the packages of a "path" repository: the project's own code, no product it uses.
+	// own are the project's own code, no products it uses: the packages of a "path" repository, and those only cloned
+	// from a private Git server (privatePackage()).
 	own := map[string]bool{}
 	hasLock := json.Unmarshal([]byte(readFile(sibling(path, "composer.lock"))), &lock) == nil
 
@@ -76,7 +80,7 @@ func composer(path, relative string) []Term {
 			name := strings.ToLower(item.Name)
 			locked[name] = versionOf(item.Version)
 			labels[name] = lockedLabel(item.Extra)
-			own[name] = item.Dist.Type == "path"
+			own[name] = item.Dist.Type == "path" || (item.Dist.Type == "" && privatePackage(item.Source.URL))
 		}
 	}
 
@@ -190,6 +194,40 @@ var alsoNames = map[string][]string{
 	"league/flysystem-sftp-v3": {"SFTP"}, "league/flysystem-sftp": {"SFTP"}, "league/flysystem-ftp": {"FTP"},
 	"league/flysystem-aws-s3-v3": {"Amazon S3"}, "league/flysystem-google-cloud-storage": {"Google Cloud Storage"},
 	"league/flysystem-azure-blob-storage": {"Azure Blob Storage"},
+}
+
+// publicGitHosts are where public packages are cloned from.
+var publicGitHosts = []string{"github.com", "gitlab.com", "bitbucket.org", "codeberg.org", "git.drupalcode.org"}
+
+// privatePackage says a package without a download is cloned from a Git server that is no public one
+// ("https://git.example.com/shop/module-checkout", "git@git.example.com:shop/theme.git"): the company's own module,
+// no product the project uses. A commercial package comes as a download from its seller's repository instead.
+func privatePackage(source string) bool {
+	if source == "" {
+		return false
+	}
+
+	host := source
+
+	if _, rest, ok := strings.Cut(host, "://"); ok {
+		host = rest
+	}
+
+	if _, rest, ok := strings.Cut(host, "@"); ok {
+		host = rest
+	}
+
+	host, _, _ = strings.Cut(host, "/")
+	host, _, _ = strings.Cut(host, ":")
+	host = strings.ToLower(host)
+
+	for _, public := range publicGitHosts {
+		if host == public || strings.HasSuffix(host, "."+public) {
+			return false
+		}
+	}
+
+	return true
 }
 
 // lockedLabel is the English label a package's "extra" gives (Shopware's plugins: {"label": {"en-GB": …}}), else its

@@ -88,6 +88,16 @@ func byFile(root, relative, name string) []Term {
 	path := filepath.Join(root, relative)
 	lower := strings.ToLower(name)
 
+	// A web root holds copies of libraries ("public/assets/plugins/lightbox/package.json", its Gruntfile), never the
+	// project's own manifests or tool configuration; only its pages' CDN links count.
+	if inWebRoot(relative) {
+		if isTemplate(lower) {
+			return cdnTerms(path, relative)
+		}
+
+		return nil
+	}
+
 	switch {
 	case name == "composer.json":
 		return composer(path, relative)
@@ -127,6 +137,22 @@ func byFile(root, relative, name string) []Term {
 	}
 
 	return terms
+}
+
+// webRoots are the folders a web server serves files from.
+var webRoots = map[string]bool{"public": true, "htdocs": true, "wwwroot": true, "public_html": true}
+
+// inWebRoot says a file lies in a web root folder, at any depth.
+func inWebRoot(relative string) bool {
+	parts := strings.Split(filepath.ToSlash(relative), "/")
+
+	for _, part := range parts[:len(parts)-1] {
+		if webRoots[strings.ToLower(part)] {
+			return true
+		}
+	}
+
+	return false
 }
 
 // readFile returns a file's content, empty when it cannot be read or is larger than 5 MB.

@@ -2,6 +2,7 @@ package patterns
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -195,6 +196,47 @@ func TestARuleNeedsItsThreshold(t *testing.T) {
 
 	if len(findings) != 0 {
 		t.Errorf("want nothing for single classes, got %+v", findings)
+	}
+}
+
+// A framework copies its own code into the project (outside vendor) and the project's .gitignore leaves it out; the
+// project may also sit in a submodule of the scanned folder.
+func TestCodeGitIgnoresIsNotTheProjects(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+
+	root := t.TempDir()
+	shop := filepath.Join(root, "shop")
+	write(t, root, map[string]string{
+		"shop/.gitignore":                        "/setup/\n",
+		"shop/setup/Model/AccountRepository.php": `<?php namespace Framework\Setup; class AccountRepository {}`,
+		"shop/setup/Model/StoreRepository.php":   `<?php namespace Framework\Setup; class StoreRepository {}`,
+		"shop/app/Order/OrderRepository.php":     `<?php namespace Shop\Order; class OrderRepository {}`,
+	})
+
+	if output, err := exec.Command("git", "init", "-q", shop).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, output)
+	}
+
+	findings, err := Folder(root)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if found, ok := names(findings)["Repository pattern"]; ok {
+		t.Errorf("the ignored copies counted: %+v", found)
+	}
+
+	if err := os.Remove(filepath.Join(shop, ".gitignore")); err != nil {
+		t.Fatal(err)
+	}
+
+	findings, _ = Folder(root)
+
+	if _, ok := names(findings)["Repository pattern"]; !ok {
+		t.Error("without the .gitignore the three classes should have shown the pattern")
 	}
 }
 

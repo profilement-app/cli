@@ -347,6 +347,63 @@ func TestIndirectSymfonyComponentsDoNotCount(t *testing.T) {
 	}
 }
 
+// The company's own modules are cloned from its Git server; public and commercial packages are kept.
+func TestPackagesFromAPrivateGitServerAreTheProjectsOwn(t *testing.T) {
+	found := byName(t, write(t, map[string]string{
+		"composer.json": `{"require": {"magento/product-community-edition": "2.4.8", "acme/module-checkout": "dev-main",
+			"acme/theme-base": "^1.2", "vendor/public-tool": "^2.0", "seller/fancy-payments": "^3.0",
+			"magento/language-de_de": "*", "magento/module-elasticsearch-8": "*"}}`,
+		"composer.lock": `{"packages": [
+			{"name": "magento/product-community-edition", "version": "2.4.8", "dist": {"type": "zip", "url": "https://repo.magento.com/a.zip"}},
+			{"name": "acme/module-checkout", "version": "dev-main", "source": {"type": "git", "url": "https://git.example.com/scm/shop/module-checkout"}},
+			{"name": "acme/theme-base", "version": "1.2.0", "source": {"type": "git", "url": "git@git.example.com:shop/theme-base.git"}},
+			{"name": "vendor/public-tool", "version": "2.1.0", "source": {"type": "git", "url": "https://github.com/vendor/public-tool.git"}},
+			{"name": "seller/fancy-payments", "version": "3.4.0", "source": {"type": "git", "url": "https://git.seller.example/payments"}, "dist": {"type": "zip", "url": "https://packages.seller.example/payments.zip"}},
+			{"name": "magento/language-de_de", "version": "100.4.0", "dist": {"type": "zip", "url": "https://repo.magento.com/de.zip"}},
+			{"name": "magento/module-elasticsearch-8", "version": "101.0.0", "dist": {"type": "zip", "url": "https://repo.magento.com/es.zip"}}]}`,
+	}))
+
+	for _, own := range []string{"module-checkout", "theme-base"} {
+		if _, ok := found[own]; ok {
+			t.Errorf("the project's own %s was named as a product", own)
+		}
+	}
+
+	for _, kept := range []string{"public-tool", "fancy-payments"} {
+		if _, ok := found[kept]; !ok {
+			t.Errorf("%s is missing: %v", kept, found)
+		}
+	}
+
+	if found["Magento"].Version != "2.4.8" {
+		t.Errorf("Magento's language pack or module gave its version: %+v", found["Magento"])
+	}
+}
+
+func TestLibrariesCopiedIntoTheWebRootAreNotTheProjects(t *testing.T) {
+	found := byName(t, write(t, map[string]string{
+		"package.json": `{"devDependencies": {"vite": "^7.0.0"}}`,
+		"public/assets/plugins/lightbox/package.json": `{"devDependencies": {"grunt": "~0.4.2", "grunt-contrib-uglify": "~0.2.7"}}`,
+		"public/assets/plugins/lightbox/Gruntfile.js": "module.exports = function (grunt) {};\n",
+		"public/assets/plugins/lightbox/bower.json":   `{"name": "lightbox"}`,
+		"public/landing.html":                         `<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>`,
+	}))
+
+	for _, copied := range []string{"Grunt", "grunt-contrib-uglify", "Bower", "bower"} {
+		if _, ok := found[copied]; ok {
+			t.Errorf("the copied library's %s was named", copied)
+		}
+	}
+
+	if found["Alpine.js"].Version != "3.14.1" {
+		t.Errorf("a page's CDN link in the web root was missed: %v", found)
+	}
+
+	if _, ok := found["Vite"]; !ok {
+		t.Error("the project's own package.json was missed")
+	}
+}
+
 func TestDDEVWithoutItsDatabase(t *testing.T) {
 	found := byName(t, write(t, map[string]string{
 		".ddev/config.yaml": "database:\n  type: postgres\n  version: \"16\"\nomit_containers: [db, ddev-ssh-agent]\n",
