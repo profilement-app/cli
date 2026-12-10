@@ -73,6 +73,8 @@ type Term struct {
 	// Evidence says why a term read from the code applies (a pattern: "4 classes, e.g. …"); the review page shows it
 	// and leaves such a term unticked.
 	Evidence string `json:"evidence,omitempty"`
+	// Guesses are the scan's guesses at a plugin's product (scan.Term); never sent.
+	Guesses []string `json:"-"`
 }
 
 // Kinds are the kinds a term may have besides a skill's (empty).

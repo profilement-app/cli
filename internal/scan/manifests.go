@@ -109,13 +109,15 @@ func composer(path, relative string) []Term {
 				}
 
 				name, known := knownName("composer", lower)
+				var guesses []string
 
 				// A plugin's label ("Fancy Payments") names it better than its package ("store.example.com/fancypayments").
 				if !known && labels[lower] != "" {
 					name = labels[lower]
+					guesses = labelGuesses(name, lower)
 				}
 
-				terms = append(terms, Term{Name: name, Package: lower, Version: version, File: relative, Dev: dev})
+				terms = append(terms, Term{Name: name, Package: lower, Version: version, File: relative, Dev: dev, Guesses: guesses})
 
 				for _, also := range alsoNames[lower] {
 					terms = append(terms, Term{Name: also, Package: lower, File: relative, Dev: dev})
@@ -229,6 +231,42 @@ func privatePackage(source string) bool {
 
 	return true
 }
+
+// labelWords say nothing about the product a plugin connects to.
+var labelWords = map[string]bool{"the": true, "plugin": true, "shopware": true, "magento": true, "app": true,
+	"extension": true, "module": true, "theme": true, "custom": true, "advanced": true, "pro": true, "premium": true}
+
+var plainWord = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9.+-]{2,}$`)
+
+// labelGuesses are the names a labelled plugin's product may have: the label's first word when it is written like a
+// name ("Mollie Payments" → "Mollie", "SMTP server configuration" → "SMTP"; not "Checking the language …"), and the
+// package's own part when it is one plain word ("acme/matomo" → "matomo").
+func labelGuesses(label, pkg string) []string {
+	var guesses []string
+
+	// A one-word label is sent as the term itself already.
+	first, _, more := strings.Cut(label, " ")
+	lowerFirst := strings.ToLower(first)
+
+	if more && plainWord.MatchString(first) && first[0] >= 'A' && first[0] <= 'Z' && !labelWords[lowerFirst] && !commonWords[lowerFirst] {
+		guesses = append(guesses, first)
+	}
+
+	part := pkg[strings.LastIndex(pkg, "/")+1:]
+
+	if plainWord.MatchString(part) && !labelWords[part] && !strings.EqualFold(part, label) &&
+		(len(guesses) == 0 || !strings.EqualFold(part, guesses[0])) {
+		guesses = append(guesses, part)
+	}
+
+	return guesses
+}
+
+// commonWords start labels without naming a product ("Checking the language …", "Restrict customer account").
+var commonWords = map[string]bool{"checking": true, "restrict": true, "files": true, "language": true, "dynamic": true,
+	"article": true, "product": true, "customer": true, "order": true, "simple": true, "easy": true, "smart": true,
+	"better": true, "additional": true, "extended": true, "show": true, "hide": true, "add": true, "set": true,
+	"enable": true, "disable": true, "auto": true, "automatic": true, "multi": true, "cms": true, "security": true}
 
 // lockedLabel is the English label a package's "extra" gives (Shopware's plugins: {"label": {"en-GB": …}}), else its
 // only or first label; empty without one.

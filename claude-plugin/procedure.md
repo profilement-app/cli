@@ -26,7 +26,8 @@ say so when you hand over its address.
 
 `profilement scan . --json --catalog` lists what the manifests, lock files, Dockerfiles, configuration files, templates
 and the file types name, with versions, and for each term the catalog entry it matches (`found`, null when the catalog
-does not know it). Read it; do not repeat these terms later. (If `--catalog` fails because the server does not offer it
+does not know it); a plugin named by its label comes with the product it connects to when the catalog knows that
+product ("Mollie Payments" and Mollie). Read it; do not repeat these terms later. (If `--catalog` fails because the server does not offer it
 yet, run it without.) In PHP projects it also lists the design and
 architecture patterns the code builds, each with its `evidence` (how many classes, some files). Check a few of those
 files: when a pattern does not hold (a folder named "Aggregate" that only sums up data), tell the user, who unticks it

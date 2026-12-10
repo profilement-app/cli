@@ -16,7 +16,9 @@ the packages the project does not require itself but its own code imports (Guzzl
 found by the `use` statements in its autoload folders. Dependency folders (`vendor`, `node_modules` …) are skipped,
 and so are libraries copied into a web root (`public/`, `htdocs/` …; only its pages' CDN links count) and the
 project's own packages (Composer's `path` repositories, and packages cloned from a Git server that is not a public one
-such as GitHub, GitLab or Bitbucket); a plugin is named by the label its lock entry gives. Your Git topics leave out merges and stashes.
+such as GitHub, GitLab or Bitbucket); a plugin is named by the label its lock entry gives. Where the catalog is asked
+(`add`, `update`, `scan --catalog`), the product such a plugin connects to is added beside it when the catalog knows
+it by the label's first word or the package's name ("Mollie Payments" brings Mollie). Your Git topics leave out merges and stashes.
 
 In PHP projects it also reads the **design and architecture patterns** the project's own code builds (not those its
 framework brings): Repository, Factory, Builder, Strategy, Decorator, Observer, Command, CQRS, Middleware, Pipeline,

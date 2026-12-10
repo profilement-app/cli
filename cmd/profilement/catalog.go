@@ -326,6 +326,54 @@ type checkedTerm struct {
 	Found *api.Found `json:"found"`
 }
 
+// withGuessedProducts adds the products labelled plugins connect to ("Mollie Payments" → "Mollie"): each of a
+// term's guesses the catalog knows by name as a skill (not only as a field) becomes a term of its own, beside the
+// plugin, without the plugin's version. When the catalog cannot be asked, the terms stay as they are.
+func withGuessedProducts(profilement *api.Client, terms []scan.Term) []scan.Term {
+	have := map[string]bool{}
+	var asked []api.Term
+	var from []int
+
+	for _, term := range terms {
+		have[strings.ToLower(term.Name)] = true
+	}
+
+	for index, term := range terms {
+		for _, guess := range term.Guesses {
+			asked = append(asked, api.Term{Name: guess})
+			from = append(from, index)
+		}
+	}
+
+	if len(asked) == 0 {
+		return terms
+	}
+
+	answers, err := profilement.Lookup(asked)
+
+	if err != nil {
+		return terms
+	}
+
+	added := map[int]bool{}
+
+	for index, answer := range answers {
+		found := answer.Found
+
+		if index >= len(from) || added[from[index]] || found == nil || found.By != "name" || found.Level != "skill" ||
+			len(found.Parts) > 0 || have[strings.ToLower(found.Name)] {
+			continue
+		}
+
+		plugin := terms[from[index]]
+		have[strings.ToLower(found.Name)] = true
+		added[from[index]] = true
+		terms = append(terms, scan.Term{Name: found.Name, Package: plugin.Package, File: plugin.File, Dev: plugin.Dev})
+	}
+
+	return terms
+}
+
 // checkTerms looks the scanned terms up in the catalog.
 func checkTerms(terms []scan.Term) ([]checkedTerm, error) {
 	settings, err := signedIn()

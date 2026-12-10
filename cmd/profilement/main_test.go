@@ -104,6 +104,10 @@ func newProfilement(t *testing.T) *profilement {
 					answer.Found = &api.Found{Kind: "skill", Level: "skill", Code: "php", Name: "PHP", By: "name"}
 				case "composer":
 					answer.Found = &api.Found{Kind: "skill", Level: "specification", Code: "composer", Name: "PHP", Parts: []api.FoundPart{{Level: "specification", Code: "composer", Name: "Composer"}}}
+				case "fancy":
+					answer.Found = &api.Found{Kind: "skill", Level: "skill", Code: "fancy", Name: "Fancy", By: "name"}
+				case "fancypayments":
+					answer.Found = &api.Found{Kind: "skill", Level: "group", Code: "payments", Name: "Payments"}
 				case "machine learning":
 					answer.Found = &api.Found{Kind: "skill", Level: "group", Code: "ml", Name: "Machine Learning", Place: []string{"IT", "Artificial Intelligence"}}
 				}
@@ -779,6 +783,38 @@ func TestScanWithTheCatalog(t *testing.T) {
 
 	if len(checked) != 3 || strings.Count(out, `"found":`) != 3 {
 		t.Errorf("every term carries found: %s", out)
+	}
+}
+
+func TestAPluginsProductIsAddedWhenTheCatalogKnowsIt(t *testing.T) {
+	isolated(t)
+	fake := newProfilement(t)
+	signedInTo(t, fake)
+	folder := t.TempDir()
+
+	for name, content := range map[string]string{
+		"composer.json": `{"require": {"store.example.com/fancypayments": "^5.0"}}`,
+		"composer.lock": `{"packages": [{"name": "store.example.com/fancypayments", "version": "5.10.0", "dist": {"type": "zip"},
+			"extra": {"label": {"en-GB": "Fancy Payments"}}}]}`,
+	} {
+		if err := os.WriteFile(filepath.Join(folder, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	out, err := execute("", "scan", folder, "--catalog", "--no-patterns")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The plugin stays; its product comes beside it, without the plugin's version; a field (group) is no product.
+	if !strings.Contains(out, "Fancy Payments 5.10.0, Fancy\n") || strings.Contains(out, "Payments (group)") {
+		t.Errorf("scan --catalog: %s", out)
+	}
+
+	if out, _ = execute("", "scan", folder, "--no-patterns"); strings.Contains(out, "Fancy,") {
+		t.Errorf("without the catalog nothing is guessed: %s", out)
 	}
 }
 

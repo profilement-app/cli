@@ -448,6 +448,33 @@ func TestBinHoldsScriptsUnlessItIsDotNetOutput(t *testing.T) {
 	}
 }
 
+func TestALabelledPluginGuessesItsProduct(t *testing.T) {
+	cases := map[[2]string][]string{
+		{"Fancy Payments", "store.example.com/fancypayments"}:              {"Fancy", "fancypayments"},
+		{"Visitor Tracking", "acme/tracker"}:                               {"Visitor", "tracker"},
+		{"SMTP server configuration per email address", "acme/smtp-conf"}:  {"SMTP", "smtp-conf"},
+		{"Checking the language of the visitor", "store.example.com/x"}:    nil,
+		{"Shopware 6 Security Plugin", "store.example.com/securityplugin"}: {"securityplugin"},
+		{"Tracker", "acme/tracker"}:                                        nil,
+	}
+
+	for input, want := range cases {
+		if got := labelGuesses(input[0], input[1]); strings.Join(got, "|") != strings.Join(want, "|") {
+			t.Errorf("%q, %q: got %q, want %q", input[0], input[1], got, want)
+		}
+	}
+
+	found := byName(t, write(t, map[string]string{
+		"composer.json": `{"require": {"store.example.com/fancypayments": "^5.0"}}`,
+		"composer.lock": `{"packages": [{"name": "store.example.com/fancypayments", "version": "5.10.0",
+			"dist": {"type": "zip"}, "extra": {"label": {"en-GB": "Fancy Payments"}}}]}`,
+	}))
+
+	if got := found["Fancy Payments"].Guesses; strings.Join(got, "|") != "Fancy|fancypayments" {
+		t.Errorf("the plugin's guesses: %q", got)
+	}
+}
+
 func TestDDEVWithoutItsDatabase(t *testing.T) {
 	found := byName(t, write(t, map[string]string{
 		".ddev/config.yaml": "database:\n  type: postgres\n  version: \"16\"\nomit_containers: [db, ddev-ssh-agent]\n",

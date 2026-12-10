@@ -327,6 +327,14 @@ func scanCommand(arguments []string, out io.Writer) error {
 	var checked []checkedTerm
 
 	if *withCatalog {
+		settings, err := signedIn()
+
+		if err != nil {
+			return fmt.Errorf("--catalog: %w", err)
+		}
+
+		terms = withGuessedProducts(client(settings), terms)
+
 		if checked, err = checkTerms(terms); err != nil {
 			return err
 		}
@@ -715,6 +723,7 @@ func send(command string, arguments []string, ask *prompt.Prompter, out io.Write
 		return err
 	}
 
+	terms = withGuessedProducts(profilement, terms)
 	fmt.Fprintln(out)
 	printTerms(out, terms)
 

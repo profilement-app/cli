@@ -27,6 +27,9 @@ type Term struct {
 	Kind string `json:"kind,omitempty"`
 	// Evidence says why a term found in the code rather than named by a file applies (a pattern: "4 classes, e.g. …").
 	Evidence string `json:"evidence,omitempty"`
+	// Guesses are names of the product a plugin, named by its label ("Mollie Payments"), may connect to ("Mollie",
+	// "molliepayments"); the catalog decides which one is a product (the command's withGuessedProducts). Not sent.
+	Guesses []string `json:"-"`
 }
 
 // skippedDirs are never searched: dependencies, build output, caches.
