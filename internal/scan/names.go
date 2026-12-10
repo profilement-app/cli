@@ -42,6 +42,15 @@ var knownNames = map[string]map[string]string{
 		"api-platform/*": "API Platform", "sentry/*": "Sentry", "knplabs/knp-paginator-bundle": "KnpPaginatorBundle",
 		"friendsofsymfony/rest-bundle": "FOSRestBundle", "lexik/jwt-authentication-bundle": "JWT",
 		"sylius/*": "Sylius", "pimcore/*": "Pimcore", "spryker/*": "Spryker", "oro/*": "OroPlatform",
+		"guzzlehttp/*": "Guzzle", "symfony/monolog-bundle": "Monolog", "php-http/*": "HTTPlug",
+		// The PHP standards a project programs against (its code imports their interfaces).
+		"psr/log": "PSR-3", "psr/cache": "PSR-6", "psr/http-message": "PSR-7", "psr/container": "PSR-11", "psr/link": "PSR-13",
+		"psr/event-dispatcher": "PSR-14", "psr/http-server-handler": "PSR-15", "psr/http-server-middleware": "PSR-15",
+		"psr/simple-cache": "PSR-16", "psr/http-factory": "PSR-17", "psr/http-client": "PSR-18", "psr/clock": "PSR-20",
+		// Symfony's bridges to services.
+		"symfony/sendgrid-mailer": "SendGrid", "symfony/mailchimp-mailer": "Mailchimp", "symfony/amazon-mailer": "Amazon SES",
+		"symfony/mailgun-mailer": "Mailgun", "symfony/postmark-mailer": "Postmark", "symfony/brevo-mailer": "Brevo",
+		"symfony/mailjet-mailer": "Mailjet", "symfony/amqp-messenger": "RabbitMQ", "symfony/redis-messenger": "Redis",
 	},
 	"npm": {
 		"react": "React", "react-dom": "React", "vue": "Vue.js", "@angular/core": "Angular", "svelte": "Svelte", "next": "Next.js",
@@ -65,7 +74,8 @@ var knownNames = map[string]map[string]string{
 		"husky": "Husky", "lerna": "Lerna", "nx": "Nx", "turbo": "Turborepo", "fastify": "Fastify", "koa": "Koa",
 		"hapi": "hapi", "@hapi/hapi": "hapi", "pg": "PostgreSQL", "mysql2": "MySQL", "redis": "Redis", "ioredis": "Redis",
 		"kafkajs": "Apache Kafka", "amqplib": "RabbitMQ", "openai": "OpenAI API", "@anthropic-ai/sdk": "Anthropic API",
-		"@sentry/browser": "Sentry", "@sentry/node": "Sentry",
+		"@sentry/browser": "Sentry", "@sentry/node": "Sentry", "@tailwindcss/*": "Tailwind CSS", "font-awesome": "Font Awesome",
+		"@fortawesome/*": "Font Awesome",
 	},
 	"pypi": {
 		"django": "Django", "flask": "Flask", "fastapi": "FastAPI", "pandas": "pandas", "numpy": "NumPy", "scipy": "SciPy",
@@ -124,12 +134,19 @@ var addOns = map[string]bool{
 	// Symfony's packages with versions of their own (its components share Symfony's).
 	"symfony/flex": true, "symfony/maker-bundle": true, "symfony/monolog-bundle": true, "symfony/webpack-encore-bundle": true,
 	"symfony/stimulus-bundle": true, "symfony/panther": true,
+	// The standards' interface packages (psr/log 3 is no PSR-3 version) and Symfony's bridges to services.
+	"psr/log": true, "psr/cache": true, "psr/http-message": true, "psr/container": true, "psr/link": true,
+	"psr/event-dispatcher": true, "psr/http-server-handler": true, "psr/http-server-middleware": true,
+	"psr/simple-cache": true, "psr/http-factory": true, "psr/http-client": true, "psr/clock": true,
+	"symfony/sendgrid-mailer": true, "symfony/mailchimp-mailer": true, "symfony/amazon-mailer": true,
+	"symfony/mailgun-mailer": true, "symfony/postmark-mailer": true, "symfony/brevo-mailer": true,
+	"symfony/mailjet-mailer": true, "symfony/amqp-messenger": true, "symfony/redis-messenger": true,
 }
 
 // otherVersions are families whose packages have version numbers of their own (doctrine/doctrine-bundle 2.19 beside
 // doctrine/orm 3.7, phpstan/extension-installer 1.4 beside phpstan/phpstan 2.1, symfony/polyfill-mbstring 1.33 beside
 // Symfony 7): only a package knownNames names exactly gives the product's version.
-var otherVersions = []string{"doctrine/", "akeneo/", "phpstan/", "phpdocumentor/", "league/flysystem", "sentry/", "pimcore/", "spryker/", "oro/", "symfony/polyfill"}
+var otherVersions = []string{"doctrine/", "akeneo/", "phpstan/", "phpdocumentor/", "league/flysystem", "sentry/", "pimcore/", "spryker/", "oro/", "symfony/polyfill", "guzzlehttp/", "php-http/", "@tailwindcss/", "@fortawesome/"}
 
 // versionless says a package's version is not its product's (addOns, otherVersions).
 func versionless(pkg string) bool {

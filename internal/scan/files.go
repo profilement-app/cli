@@ -31,7 +31,24 @@ var toolFiles = []struct {
 	{"codeception.yml", "Codeception", true}, {"deptrac.yaml", "Deptrac", true}, {"captainhook.json", "CaptainHook", true},
 	{"grumphp.yml", "GrumPHP", true}, {"deploy.php", "Deployer", true}, {"wp-config.php", "WordPress", false},
 	{"pubspec.yaml", "Flutter", false}, {"podfile", "CocoaPods", true}, {"package.swift", "Swift", false},
-	{"terraform.tf", "Terraform", true}, {"main.tf", "Terraform", true},
+	{"terraform.tf", "Terraform", true}, {"main.tf", "Terraform", true}, {"justfile", "just", true}, {".justfile", "just", true},
+}
+
+// taskRunnerMentions are tools a justfile's or Makefile's recipes run, by a word they use ("ddev xdebug on").
+var taskRunnerMentions = map[string]string{"xdebug": "Xdebug"}
+
+// taskRunnerTools are the development tools a justfile's or Makefile's recipes use.
+func taskRunnerTools(path, relative string) []Term {
+	content := strings.ToLower(readFile(path))
+	var terms []Term
+
+	for _, word := range sortedKeys(taskRunnerMentions) {
+		if strings.Contains(content, word) {
+			terms = append(terms, Term{Name: taskRunnerMentions[word], File: relative, Dev: true})
+		}
+	}
+
+	return terms
 }
 
 // toolFolders are folders whose name says a tool is used.

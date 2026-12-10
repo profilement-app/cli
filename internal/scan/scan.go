@@ -113,9 +113,20 @@ func byFile(root, relative, name string) []Term {
 		return dockerfile(path, relative)
 	case isComposeFile(lower):
 		return composeFile(path, relative)
+	case isDDEVConfig(relative):
+		return ddevConfig(path, relative)
 	}
 
-	return toolsByFile(relative, name)
+	terms := toolsByFile(relative, name)
+
+	switch {
+	case lower == "justfile" || lower == ".justfile" || lower == "makefile":
+		terms = append(terms, taskRunnerTools(path, relative)...)
+	case isTemplate(lower):
+		terms = append(terms, cdnTerms(path, relative)...)
+	}
+
+	return terms
 }
 
 // readFile returns a file's content, empty when it cannot be read or is larger than 5 MB.

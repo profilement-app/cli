@@ -3,6 +3,7 @@ package scan
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -223,6 +224,109 @@ func TestFallbackNames(t *testing.T) {
 	}
 }
 
+func TestPHPExtensionsAndPackagesThatBringAnotherProduct(t *testing.T) {
+	found := byName(t, write(t, map[string]string{
+		"composer.json": `{"require": {"ext-pdo_odbc": "*", "ext-json": "*", "league/flysystem-sftp-v3": "^3.36"},
+			"require-dev": {"ext-xdebug": "*"}}`,
+	}))
+
+	expect(t, found, "ODBC", "", false)
+	expect(t, found, "Xdebug", "", true)
+	expect(t, found, "Flysystem", "", false)
+	expect(t, found, "SFTP", "", false)
+
+	if _, ok := found["json"]; ok {
+		t.Error("an extension that names no product is no term")
+	}
+}
+
+// An indirect package counts when the project's own code imports it and it has a known name: Guzzle and Monolog
+// come by way of other packages, a package nobody imports or without a known name does not count.
+func TestIndirectPackagesTheOwnCodeImports(t *testing.T) {
+	found := byName(t, write(t, map[string]string{
+		"composer.json": `{"require": {"vin-sw/shopware-sdk": "^2.0"}, "autoload": {"psr-4": {"App\\": "src/"}},
+			"autoload-dev": {"psr-4": {"App\\Tests\\": "tests/", "Bundle\\Tests\\": "src/Bundle/tests"}}}`,
+		"composer.lock": `{"packages": [
+			{"name": "vin-sw/shopware-sdk", "version": "2.4.0", "autoload": {"psr-4": {"Vin\\ShopwareSdk\\": "src/"}}},
+			{"name": "guzzlehttp/guzzle", "version": "7.10.0", "autoload": {"psr-4": {"GuzzleHttp\\": "src/"}}},
+			{"name": "guzzlehttp/psr7", "version": "2.8.0", "autoload": {"psr-4": {"GuzzleHttp\\Psr7\\": "src/"}}},
+			{"name": "monolog/monolog", "version": "3.9.0", "autoload": {"psr-4": {"Monolog\\": "src/Monolog"}}},
+			{"name": "psr/http-client", "version": "1.0.3", "autoload": {"psr-4": {"Psr\\Http\\Client\\": "src/"}}},
+			{"name": "psr/cache", "version": "3.0.0", "autoload": {"psr-4": {"Psr\\Cache\\": "src/"}}},
+			{"name": "webmozart/assert", "version": "1.11.0", "autoload": {"psr-4": {"Webmozart\\Assert\\": "src/"}}},
+			{"name": "symfony/redis-messenger", "version": "7.4.0", "autoload": {"psr-4": {"Symfony\\Component\\Messenger\\Bridge\\Redis\\": ""}}}]}`,
+		"src/Client.php":                 "<?php\nnamespace App;\n\nuse GuzzleHttp\\Exception\\RequestException;\nuse Psr\\Http\\Client\\{ClientInterface, ClientExceptionInterface};\nuse Webmozart\\Assert\\Assert;\n",
+		"src/Bundle/tests/CacheTest.php": "<?php\nuse Psr\\Cache\\CacheItemPoolInterface;\n",
+		"tests/LoggerTest.php":           "<?php\nuse Monolog\\Logger;\n",
+		"vendor/x/y.php":                 "<?php\nuse Symfony\\Component\\Messenger\\Bridge\\Redis\\Transport;\n",
+	}))
+
+	expect(t, found, "Shopware Admin API", "", false)
+	expect(t, found, "Guzzle", "7.10.0", false)
+	expect(t, found, "PSR-18", "", false)
+	// Imported only by tests: development only, also inside src/ when autoload-dev names that folder.
+	expect(t, found, "Monolog", "3.9.0", true)
+	expect(t, found, "PSR-6", "", true)
+
+	if found["Guzzle"].File != "src/Client.php" || found["Guzzle"].Package != "guzzlehttp/guzzle" {
+		t.Errorf("Guzzle: %+v", found["Guzzle"])
+	}
+
+	if _, ok := found["assert"]; ok {
+		t.Error("an indirect package without a known name was sent")
+	}
+
+	if _, ok := found["Redis"]; ok {
+		t.Error("an import in vendor/ is no import of the project's own code")
+	}
+}
+
+func TestDDEVTheJustfileAndCDNs(t *testing.T) {
+	found := byName(t, write(t, map[string]string{
+		".ddev/config.yaml": "name: shop\ntype: symfony\nphp_version: \"8.3\"\nwebserver_type: nginx-fpm\nxdebug_enabled: false\n" +
+			"database:\n    type: mariadb\n    version: \"11.8\"\nomit_containers: []\nnodejs_version: \"22\"\n",
+		"justfile":                     "startx:\n    ddev start && ddev xdebug on\n",
+		"templates/summary.html.twig":  `<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script><script src="https://cdn.tailwindcss.com"></script>`,
+		"templates/base.html.twig":     `<link href="https://unpkg.com/@fortawesome/fontawesome-free@6.5.0/css/all.css"><script src="//cdnjs.cloudflare.com/ajax/libs/alpinejs/3.14.1/cdn.min.js"></script><script src="https://cdn.jsdelivr.net/npm/{{ lib }}"></script>`,
+		"templates/checkout.html.twig": `<script src="https://js.stripe.com/v3/"></script>`,
+	}))
+
+	expect(t, found, "DDEV", "", true)
+	expect(t, found, "PHP", "8.3", true)
+	expect(t, found, "Node.js", "22", true)
+	expect(t, found, "nginx", "", true)
+	expect(t, found, "PHP-FPM", "", true)
+	expect(t, found, "MariaDB", "11.8", true)
+	expect(t, found, "just", "", true)
+	// Switched off in DDEV, but the justfile switches it on.
+	expect(t, found, "Xdebug", "", true)
+	expect(t, found, "Chart.js", "4.5.1", false)
+	expect(t, found, "Tailwind CSS", "", false)
+	expect(t, found, "Font Awesome", "", false)
+	expect(t, found, "Alpine.js", "3.14.1", false)
+	expect(t, found, "Stripe", "", false)
+
+	if found["Chart.js"].File != "templates/summary.html.twig" {
+		t.Errorf("Chart.js: %+v", found["Chart.js"])
+	}
+
+	for name := range found {
+		if strings.Contains(name, "{") {
+			t.Errorf("a template expression became a term: %q", name)
+		}
+	}
+}
+
+func TestDDEVWithoutItsDatabase(t *testing.T) {
+	found := byName(t, write(t, map[string]string{
+		".ddev/config.yaml": "database:\n  type: postgres\n  version: \"16\"\nomit_containers: [db, ddev-ssh-agent]\n",
+	}))
+
+	if _, ok := found["PostgreSQL"]; ok {
+		t.Error("an omitted database container was named")
+	}
+}
+
 // Composer packages are named by the product Profilement's catalog knows, not by a bare part of the package name
 // ("api-php-client", "extra-bundle").
 func TestProductNamesOfComposerPackages(t *testing.T) {
@@ -244,6 +348,10 @@ func TestProductNamesOfComposerPackages(t *testing.T) {
 		"gedmo/doctrine-extensions":         "Doctrine Extensions",
 		"symfony/mailer":                    "Symfony Mailer",
 		"symfony/console":                   "Symfony",
+		"symfony/monolog-bundle":            "Monolog",
+		"symfony/sendgrid-mailer":           "SendGrid",
+		"guzzlehttp/promises":               "Guzzle",
+		"psr/log":                           "PSR-3",
 	}
 
 	for pkg, want := range cases {

@@ -34,11 +34,15 @@ func sibling(path, name string) string {
 	return filepath.Join(filepath.Dir(path), name)
 }
 
-// composer reads composer.json and the exact versions of composer.lock.
+// composer reads composer.json and the exact versions of composer.lock; also the PHP extensions it requires that name a
+// product (ext-pdo_odbc: ODBC), and the packages it does not require itself but its own code imports (Guzzle, Monolog,
+// PSR-18 by way of other packages), if they have a known name.
 func composer(path, relative string) []Term {
 	var manifest struct {
-		Require    map[string]string `json:"require"`
-		RequireDev map[string]string `json:"require-dev"`
+		Require     map[string]string `json:"require"`
+		RequireDev  map[string]string `json:"require-dev"`
+		Autoload    json.RawMessage   `json:"autoload"`
+		AutoloadDev json.RawMessage   `json:"autoload-dev"`
 	}
 
 	if json.Unmarshal([]byte(readFile(path)), &manifest) != nil {
@@ -52,7 +56,8 @@ func composer(path, relative string) []Term {
 			Type string `json:"type"`
 		} `json:"dist"`
 		// Extra is free-form; only its "label" is read (lockedLabel()).
-		Extra json.RawMessage `json:"extra"`
+		Extra    json.RawMessage `json:"extra"`
+		Autoload json.RawMessage `json:"autoload"`
 	}
 
 	var lock struct {
@@ -64,8 +69,9 @@ func composer(path, relative string) []Term {
 	labels := map[string]string{}
 	// own are the packages of a "path" repository: the project's own code, no product it uses.
 	own := map[string]bool{}
+	hasLock := json.Unmarshal([]byte(readFile(sibling(path, "composer.lock"))), &lock) == nil
 
-	if json.Unmarshal([]byte(readFile(sibling(path, "composer.lock"))), &lock) == nil {
+	if hasLock {
 		for _, item := range append(lock.Packages, lock.PackagesDev...) {
 			name := strings.ToLower(item.Name)
 			locked[name] = versionOf(item.Version)
@@ -75,16 +81,22 @@ func composer(path, relative string) []Term {
 	}
 
 	var terms []Term
+	direct := map[string]bool{}
 	add := func(packages map[string]string, dev bool) {
 		for _, name := range sortedKeys(packages) {
 			constraint := packages[name]
 			lower := strings.ToLower(name)
+			direct[lower] = true
 
 			switch {
 			case lower == "php":
 				terms = append(terms, Term{Name: "PHP", Version: versionOf(constraint), File: relative, Dev: dev})
-			case strings.HasPrefix(lower, "ext-") || strings.HasPrefix(lower, "lib-") || !strings.Contains(lower, "/") || own[lower]:
-				// PHP extensions, platform packages and the project's own packages are no products it uses.
+			case strings.HasPrefix(lower, "ext-"):
+				if product, ok := phpExtensions[strings.TrimPrefix(lower, "ext-")]; ok {
+					terms = append(terms, Term{Name: product, Package: lower, File: relative, Dev: dev})
+				}
+			case strings.HasPrefix(lower, "lib-") || !strings.Contains(lower, "/") || own[lower]:
+				// Platform packages and the project's own packages are no products it uses.
 			default:
 				version := locked[lower]
 
@@ -100,14 +112,82 @@ func composer(path, relative string) []Term {
 				}
 
 				terms = append(terms, Term{Name: name, Package: lower, Version: version, File: relative, Dev: dev})
+
+				for _, also := range alsoNames[lower] {
+					terms = append(terms, Term{Name: also, Package: lower, File: relative, Dev: dev})
+				}
 			}
 		}
 	}
 
 	add(manifest.Require, false)
 	add(manifest.RequireDev, true)
+	terms = append(terms, Term{Name: "Composer", File: relative, Dev: true})
 
-	return append(terms, Term{Name: "Composer", File: relative, Dev: true})
+	if !hasLock {
+		return terms
+	}
+
+	// Indirect packages with a known name: only those the project's own code imports count.
+	type indirect struct {
+		pkg, name  string
+		dev        bool
+		namespaces []string
+	}
+
+	var candidates []indirect
+
+	for index, item := range append(lock.Packages, lock.PackagesDev...) {
+		lower := strings.ToLower(item.Name)
+		name, known := knownName("composer", lower)
+
+		if direct[lower] || own[lower] || !known {
+			continue
+		}
+
+		if namespaces := autoloadNamespaces(item.Autoload); len(namespaces) > 0 {
+			candidates = append(candidates, indirect{pkg: lower, name: name, dev: index >= len(lock.Packages), namespaces: namespaces})
+		}
+	}
+
+	if len(candidates) == 0 {
+		return terms
+	}
+
+	base := filepath.Dir(path)
+	imports := phpImports(base, filepath.Dir(relative), autoloadDirs(manifest.Autoload), autoloadDirs(manifest.AutoloadDev))
+
+	for _, candidate := range candidates {
+		for _, namespace := range candidate.namespaces {
+			if by, ok := imports[strings.ToLower(namespace)]; ok {
+				terms = append(terms, Term{Name: candidate.name, Package: candidate.pkg, Version: locked[candidate.pkg], File: by.file, Dev: candidate.dev || !by.main})
+
+				break
+			}
+		}
+	}
+
+	return terms
+}
+
+// phpExtensions are the PHP extensions (composer.json's "ext-…") that name a product or protocol the project uses.
+var phpExtensions = map[string]string{
+	"pdo_odbc": "ODBC", "odbc": "ODBC", "redis": "Redis", "mongodb": "MongoDB", "mongo": "MongoDB", "amqp": "RabbitMQ",
+	"pdo_pgsql": "PostgreSQL", "pgsql": "PostgreSQL", "pdo_mysql": "MySQL", "mysqli": "MySQL", "pdo_sqlite": "SQLite",
+	"sqlite3": "SQLite", "sqlsrv": "Microsoft SQL Server", "pdo_sqlsrv": "Microsoft SQL Server", "oci8": "Oracle Database",
+	"pdo_oci": "Oracle Database", "pdo_firebird": "Firebird", "ibm_db2": "IBM Db2", "pdo_ibm": "IBM Db2",
+	"imagick": "ImageMagick", "soap": "SOAP", "ldap": "LDAP", "grpc": "gRPC", "protobuf": "Protocol Buffers",
+	"swoole": "Swoole", "openswoole": "OpenSwoole", "memcached": "Memcached", "rdkafka": "Apache Kafka", "ssh2": "SSH",
+	"ftp": "FTP", "imap": "IMAP", "snmp": "SNMP", "xsl": "XSLT", "zmq": "ZeroMQ", "couchbase": "Couchbase",
+	"cassandra": "Apache Cassandra", "xdebug": "Xdebug", "pcov": "PCOV", "apcu": "APCu", "newrelic": "New Relic",
+	"ddtrace": "Datadog", "blackfire": "Blackfire", "zend-opcache": "OPcache", "opcache": "OPcache",
+}
+
+// alsoNames are products a package brings besides its own name ("league/flysystem-sftp-v3": Flysystem and SFTP).
+var alsoNames = map[string][]string{
+	"league/flysystem-sftp-v3": {"SFTP"}, "league/flysystem-sftp": {"SFTP"}, "league/flysystem-ftp": {"FTP"},
+	"league/flysystem-aws-s3-v3": {"Amazon S3"}, "league/flysystem-google-cloud-storage": {"Google Cloud Storage"},
+	"league/flysystem-azure-blob-storage": {"Azure Blob Storage"},
 }
 
 // lockedLabel is the English label a package's "extra" gives (Shopware's plugins: {"label": {"en-GB": …}}), else its
