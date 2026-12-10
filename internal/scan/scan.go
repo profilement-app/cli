@@ -33,7 +33,28 @@ type Term struct {
 var skippedDirs = map[string]bool{
 	".git": true, "node_modules": true, "vendor": true, "dist": true, "build": true, "target": true, ".idea": true,
 	".vscode": true, ".cache": true, "var": true, "tmp": true, "coverage": true, "__pycache__": true, ".venv": true,
-	"venv": true, ".next": true, ".nuxt": true, "bin": true, "obj": true, ".gradle": true, "storage": true,
+	"venv": true, ".next": true, ".nuxt": true, "obj": true, ".gradle": true, "storage": true,
+}
+
+// dotNetOutput says a "bin" folder is .NET's build output: a project file lies beside it, or it holds Debug or
+// Release. Elsewhere bin holds the project's own scripts (bin/deploy.sh, bin/console) and is read.
+func dotNetOutput(bin string) bool {
+	for _, configuration := range []string{"Debug", "Release"} {
+		if info, err := os.Stat(filepath.Join(bin, configuration)); err == nil && info.IsDir() {
+			return true
+		}
+	}
+
+	siblings, _ := os.ReadDir(filepath.Dir(bin))
+
+	for _, sibling := range siblings {
+		switch strings.ToLower(filepath.Ext(sibling.Name())) {
+		case ".csproj", ".fsproj", ".vbproj", ".sln":
+			return true
+		}
+	}
+
+	return false
 }
 
 // maxDepth is how deep below the project's folder manifests are looked for (monorepos keep them in sub-folders).
@@ -61,7 +82,7 @@ func Folder(root string) ([]Term, error) {
 			// A tool's folder counts also when it is not searched (.git).
 			found = append(found, byFolder(root, relative, entry.Name())...)
 
-			if skippedDirs[entry.Name()] || depth >= maxDepth {
+			if skippedDirs[entry.Name()] || depth >= maxDepth || (entry.Name() == "bin" && dotNetOutput(path)) {
 				return filepath.SkipDir
 			}
 

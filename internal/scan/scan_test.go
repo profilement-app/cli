@@ -429,6 +429,25 @@ func TestTheCommandsShellScriptsRun(t *testing.T) {
 	}
 }
 
+func TestBinHoldsScriptsUnlessItIsDotNetOutput(t *testing.T) {
+	found := byName(t, write(t, map[string]string{
+		"bin/deploy.sh":                       "#!/bin/sh\nrsync -a build/ server:/srv\n",
+		"api/Api.csproj":                      `<Project Sdk="Microsoft.NET.Sdk"></Project>`,
+		"api/bin/Release/net8.0/package.json": `{"dependencies": {"left-pad": "1.3.0"}}`,
+		"worker/bin/Debug/tool.sh":            "#!/bin/sh\nkubectl apply -f job.yaml\n",
+	}))
+
+	if _, ok := found["rsync"]; !ok {
+		t.Errorf("a script in bin was not read: %v", found)
+	}
+
+	for _, output := range []string{"left-pad", "Kubernetes"} {
+		if _, ok := found[output]; ok {
+			t.Errorf("%s came from .NET's build output", output)
+		}
+	}
+}
+
 func TestDDEVWithoutItsDatabase(t *testing.T) {
 	found := byName(t, write(t, map[string]string{
 		".ddev/config.yaml": "database:\n  type: postgres\n  version: \"16\"\nomit_containers: [db, ddev-ssh-agent]\n",
