@@ -293,6 +293,10 @@ func printLookup(out io.Writer, terms []api.Term, answers []api.LookedUp) {
 			line += "  (" + strings.Join(answer.Found.Place, " › ") + ")"
 		}
 
+		if answer.Found.Broad() {
+			line += "  only as a " + answer.Found.Level + ", no " + kindLabel(answer.Kind) + " of its own"
+		}
+
 		known = append(known, line)
 	}
 
@@ -305,6 +309,15 @@ func printLookup(out io.Writer, terms []api.Term, answers []api.LookedUp) {
 	if len(unknown) > 0 {
 		fmt.Fprintf(out, "Not in the catalog (%d):\n  %s\n", len(unknown), strings.Join(unknown, ", "))
 	}
+}
+
+// kindLabel is a term's kind in words ("skill" for the empty kind).
+func kindLabel(kind string) string {
+	if kind == "" {
+		return "skill"
+	}
+
+	return kind
 }
 
 // checkedTerm is a scanned term with the catalog entry it matches (`scan --catalog --json`; found is null for none).
@@ -351,11 +364,17 @@ func checkTerms(terms []scan.Term) ([]checkedTerm, error) {
 // printChecked says how many of the scanned terms the catalog knows, and names the others and those it knows by
 // another name.
 func printChecked(out io.Writer, checked []checkedTerm) {
-	var unknown, renamed []string
+	var unknown, renamed, broad []string
 
 	for _, term := range checked {
 		if term.Found == nil {
 			unknown = append(unknown, term.Name)
+
+			continue
+		}
+
+		if term.Found.Broad() {
+			broad = append(broad, term.Name+" → "+term.Found.Name+" ("+term.Found.Level+")")
 
 			continue
 		}
@@ -374,10 +393,14 @@ func printChecked(out io.Writer, checked []checkedTerm) {
 		}
 	}
 
-	fmt.Fprintf(out, "\nThe catalog knows %d of these %d.\n", len(checked)-len(unknown), len(checked))
+	fmt.Fprintf(out, "\nThe catalog knows %d of these %d.\n", len(checked)-len(unknown)-len(broad), len(checked))
 
 	if len(renamed) > 0 {
 		fmt.Fprintf(out, "Under another name or as a part of a skill:\n  %s\n", strings.Join(renamed, "\n  "))
+	}
+
+	if len(broad) > 0 {
+		fmt.Fprintf(out, "Only as a field, no entry of their own:\n  %s\n", strings.Join(broad, "\n  "))
 	}
 
 	if len(unknown) > 0 {

@@ -31,7 +31,7 @@ var toolFiles = []struct {
 	{"codeception.yml", "Codeception", true}, {"deptrac.yaml", "Deptrac", true}, {"captainhook.json", "CaptainHook", true},
 	{"grumphp.yml", "GrumPHP", true}, {"deploy.php", "Deployer", true}, {"wp-config.php", "WordPress", false},
 	{"pubspec.yaml", "Flutter", false}, {"podfile", "CocoaPods", true}, {"package.swift", "Swift", false},
-	{"terraform.tf", "Terraform", true}, {"main.tf", "Terraform", true}, {"justfile", "just", true}, {".justfile", "just", true},
+	{"terraform.tf", "Terraform", true}, {"main.tf", "Terraform", true}, {"justfile", "justfile", true}, {".justfile", "justfile", true},
 	{"nginx.conf", "nginx", false},
 }
 

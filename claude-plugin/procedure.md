@@ -71,7 +71,12 @@ you found beyond the scan.
 Then check them against the catalog: `profilement lookup --extra /tmp/profilement-extra.json --json` answers per term
 with the entry it matches (`found`: name, `place` above it, `parts` for a specification) or null. To find the name the
 catalog uses for something, `profilement catalog --search "<word>"` lists entries by name, translation or synonym.
-Where the catalog knows a term under another name, use the catalog's name. Keep the terms the catalog does not know
+Where the catalog knows a term under another name, use the catalog's name. Name a product's part together with its
+product ("Symfony Routing", "Laravel Tinker", not "Routing"): a part named alone is not matched, since this lookup does
+not see the scan's terms. Give a word with several meanings its specific name ("Text tokenization", not
+"Tokenization"). A `found.level` of `group`, `category` or `sector` means the catalog knows it only as a field: it
+names what the project is about but adds no skill to it, so look for a more specific term (`catalog --search`) and
+otherwise keep it as a candidate. Keep the terms the catalog does not know
 (they are still sent, and the review page shows them), but name them to the user separately — together with the
 scan's terms the catalog does not know — as **candidates for the catalog**: they help Profilement's catalog grow.
 

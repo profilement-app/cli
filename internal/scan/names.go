@@ -37,7 +37,7 @@ var knownNames = map[string]map[string]string{
 		"vin-sw/shopware-sdk": "Shopware Admin API", "easycorp/easyadmin-bundle": "EasyAdmin", "nelmio/cors-bundle": "CORS",
 		"twig/*": "Twig", "league/flysystem*": "Flysystem", "phpstan/*": "PHPStan", "phpstan/phpdoc-parser": "PHPDoc",
 		"phpdocumentor/*": "PHPDoc", "gedmo/doctrine-extensions": "Doctrine Extensions",
-		"stof/doctrine-extensions-bundle": "Doctrine Extensions", "cweagans/composer-patches": "Composer",
+		"stof/doctrine-extensions-bundle": "Doctrine Extensions", "cweagans/composer-patches": "Composer patches",
 		"symfony/mailer": "Symfony Mailer", "symfony/messenger": "Symfony Messenger", "symfony/ux-*": "Symfony UX",
 		"api-platform/*": "API Platform", "sentry/*": "Sentry", "knplabs/knp-paginator-bundle": "KnpPaginatorBundle",
 		"friendsofsymfony/rest-bundle": "FOSRestBundle", "lexik/jwt-authentication-bundle": "JWT",

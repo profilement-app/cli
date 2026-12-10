@@ -86,6 +86,13 @@ type Found struct {
 	Own   bool        `json:"own,omitempty"`
 }
 
+// Broad says the catalog knows the term only as a field: a group, category or sector it fell back to when no entry
+// of the term's own level (skill, classification, role, industry) matched. It names what a project is about, but
+// adds nothing to a project on the review page, which takes skills, specifications and versions.
+func (found *Found) Broad() bool {
+	return found != nil && (found.Level == "group" || found.Level == "category" || found.Level == "sector")
+}
+
 // FoundPart is a specification or version below the entry found.
 type FoundPart struct {
 	Level string `json:"level"`

@@ -15,6 +15,7 @@ import (
 
 	"github.com/profilement-app/cli/internal/api"
 	"github.com/profilement-app/cli/internal/config"
+	"github.com/profilement-app/cli/internal/scan"
 )
 
 const token = "7|pfm_secret"
@@ -103,6 +104,8 @@ func newProfilement(t *testing.T) *profilement {
 					answer.Found = &api.Found{Kind: "skill", Level: "skill", Code: "php", Name: "PHP", By: "name"}
 				case "composer":
 					answer.Found = &api.Found{Kind: "skill", Level: "specification", Code: "composer", Name: "PHP", Parts: []api.FoundPart{{Level: "specification", Code: "composer", Name: "Composer"}}}
+				case "machine learning":
+					answer.Found = &api.Found{Kind: "skill", Level: "group", Code: "ml", Name: "Machine Learning", Place: []string{"IT", "Artificial Intelligence"}}
 				}
 
 				answers = append(answers, answer)
@@ -731,6 +734,12 @@ func TestLookupSaysWhatTheCatalogKnows(t *testing.T) {
 		t.Errorf("looked up: %+v", fake.lookups)
 	}
 
+	out, _ = execute("", "lookup", "Machine Learning")
+
+	if !strings.Contains(out, "  Machine Learning  (IT › Artificial Intelligence)  only as a group, no skill of its own") {
+		t.Errorf("a field the catalog knows only as a group:\n%s", out)
+	}
+
 	if _, err := execute("", "lookup", "Retail", "--kind", "sector"); err == nil || !strings.Contains(err.Error(), "--kind") {
 		t.Errorf("an unknown kind: %v", err)
 	}
@@ -770,6 +779,23 @@ func TestScanWithTheCatalog(t *testing.T) {
 
 	if len(checked) != 3 || strings.Count(out, `"found":`) != 3 {
 		t.Errorf("every term carries found: %s", out)
+	}
+}
+
+func TestAFieldKnownOnlyAsAGroupIsNotCountedAsKnown(t *testing.T) {
+	var out strings.Builder
+
+	printChecked(&out, []checkedTerm{
+		{Term: scan.Term{Name: "PHP"}, Found: &api.Found{Level: "skill", Name: "PHP"}},
+		{Term: scan.Term{Name: "Machine Learning"}, Found: &api.Found{Level: "group", Name: "Machine Learning"}},
+		{Term: scan.Term{Name: "Quuxware"}},
+	})
+
+	for _, want := range []string{"The catalog knows 1 of these 3.", "Only as a field, no entry of their own:\n  Machine Learning → Machine Learning (group)",
+		"Not in the catalog:\n  Quuxware"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("lacks %q:\n%s", want, out.String())
+		}
 	}
 }
 

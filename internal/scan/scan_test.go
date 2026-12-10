@@ -297,7 +297,7 @@ func TestDDEVTheJustfileAndCDNs(t *testing.T) {
 	expect(t, found, "nginx", "", true)
 	expect(t, found, "PHP-FPM", "", true)
 	expect(t, found, "MariaDB", "11.8", true)
-	expect(t, found, "just", "", true)
+	expect(t, found, "justfile", "", true)
 	// Switched off in DDEV, but the justfile switches it on.
 	expect(t, found, "Xdebug", "", true)
 	expect(t, found, "Chart.js", "4.5.1", false)
