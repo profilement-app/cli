@@ -100,6 +100,32 @@ func (config *Config) Save() error {
 	return os.Rename(temporary, path)
 }
 
+// CatalogPath is the local copy of a server's catalog, beside the configuration file (one per server:
+// catalog-www.profilement.com.json).
+func CatalogPath(server string) (string, error) {
+	path, err := Path()
+
+	if err != nil {
+		return "", err
+	}
+
+	host := server
+
+	if parsed, err := url.Parse(server); err == nil && parsed.Host != "" {
+		host = parsed.Host
+	}
+
+	safe := strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '.' || r == '-' {
+			return r
+		}
+
+		return '_'
+	}, host)
+
+	return filepath.Join(filepath.Dir(path), "catalog-"+safe+".json"), nil
+}
+
 // CheckServer accepts only https addresses, or http on this computer (for development).
 func CheckServer(server string) (string, error) {
 	parsed, err := url.Parse(strings.TrimRight(strings.TrimSpace(server), "/"))

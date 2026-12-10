@@ -139,13 +139,28 @@ func (client *Client) Send(proposal Proposal) (*Sent, error) {
 }
 
 func (client *Client) do(method, path string, body any, answer any) error {
+	response, content, err := client.request(method, path, body, nil, 10<<20)
+
+	if err != nil {
+		return err
+	}
+
+	if response.StatusCode >= 300 {
+		return failure(response.StatusCode, content)
+	}
+
+	return json.Unmarshal(content, answer)
+}
+
+// request sends a request with the token and returns the answer and at most limit bytes of its body.
+func (client *Client) request(method, path string, body any, headers map[string]string, limit int64) (*http.Response, []byte, error) {
 	var reader io.Reader
 
 	if body != nil {
 		encoded, err := json.Marshal(body)
 
 		if err != nil {
-			return err
+			return nil, nil, err
 		}
 
 		reader = bytes.NewReader(encoded)
@@ -154,7 +169,7 @@ func (client *Client) do(method, path string, body any, answer any) error {
 	request, err := http.NewRequest(method, client.Server+path, reader)
 
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 
 	request.Header.Set("Authorization", "Bearer "+client.Token)
@@ -165,20 +180,24 @@ func (client *Client) do(method, path string, body any, answer any) error {
 		request.Header.Set("Content-Type", "application/json")
 	}
 
+	for name, value := range headers {
+		request.Header.Set(name, value)
+	}
+
 	response, err := client.http.Do(request)
 
 	if err != nil {
-		return fmt.Errorf("Profilement could not be reached: %w", err)
+		return nil, nil, fmt.Errorf("Profilement could not be reached: %w", err)
 	}
 
 	defer response.Body.Close()
-	content, _ := io.ReadAll(io.LimitReader(response.Body, 10<<20))
+	content, err := io.ReadAll(io.LimitReader(response.Body, limit))
 
-	if response.StatusCode >= 300 {
-		return failure(response.StatusCode, content)
+	if err != nil {
+		return nil, nil, fmt.Errorf("Profilement's answer could not be read: %w", err)
 	}
 
-	return json.Unmarshal(content, answer)
+	return response, content, nil
 }
 
 // failure says what went wrong, with Profilement's message when it sent one.
@@ -197,6 +216,8 @@ func failure(status int, content []byte) error {
 		return fmt.Errorf("the token may not do this (a token of the settings page, of an account with work of its own, is needed)")
 	case http.StatusTooManyRequests:
 		return fmt.Errorf("too many requests: try again in a minute")
+	case http.StatusNotFound:
+		return fmt.Errorf("this Profilement does not offer that yet (an older version than this tool?)")
 	}
 
 	if len(answer.Errors) > 0 {

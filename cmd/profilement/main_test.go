@@ -24,11 +24,14 @@ type profilement struct {
 	server    *httptest.Server
 	proposals []api.Proposal
 	requests  []string
+	// catalogVersion is the catalog's ETag (without quotes); lookups are the terms looked up.
+	catalogVersion string
+	lookups        []api.Term
 }
 
 func newProfilement(t *testing.T) *profilement {
 	t.Helper()
-	fake := &profilement{}
+	fake := &profilement{catalogVersion: "v1"}
 	fake.server = httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		fake.requests = append(fake.requests, request.Method+" "+request.URL.Path)
 		writer.Header().Set("Content-Type", "application/json")
@@ -60,6 +63,52 @@ func newProfilement(t *testing.T) *profilement {
 			fake.proposals = append(fake.proposals, proposal)
 			writer.WriteHeader(http.StatusCreated)
 			_, _ = writer.Write([]byte(`{"code": "x", "review_url": "` + fake.server.URL + `/account/project-imports/x", "terms": 1, "tasks": 0}`))
+		case "/api/v1/catalog":
+			writer.Header().Set("ETag", `"`+fake.catalogVersion+`"`)
+
+			if request.Header.Get("If-None-Match") == `"`+fake.catalogVersion+`"` {
+				writer.WriteHeader(http.StatusNotModified)
+
+				return
+			}
+
+			_, _ = writer.Write([]byte(`{"format": 1, "version": "` + fake.catalogVersion + `", "company": "acme", "language": "en", "entries": [
+				{"kind": "skill", "level": "domain", "code": "it", "name": "IT"},
+				{"kind": "skill", "level": "category", "code": "development", "parent": "it", "name": "Software Development"},
+				{"kind": "skill", "level": "group", "code": "php", "parent": "development", "name": "PHP"},
+				{"kind": "skill", "level": "skill", "code": "php", "parent": "programming_languages", "name": "PHP", "versions": ["8.3", {"name": "2", "synonyms": ["PHP/FI 2"]}]},
+				{"kind": "skill", "level": "skill", "code": "laravel", "parent": "php", "name": "Laravel", "synonyms": ["Laravel Framework"], "own": true},
+				{"kind": "industry", "level": "sector", "code": "trade", "name": "Trade"},
+				{"kind": "industry", "level": "industry", "code": "retail", "parent": "trade", "name": "Retail", "translations": {"de": "Einzelhandel"}}]}`))
+		case "/api/v1/catalog/lookup":
+			var asked struct {
+				Terms []api.Term `json:"terms"`
+			}
+			body, _ := io.ReadAll(request.Body)
+			_ = json.Unmarshal(body, &asked)
+			fake.lookups = append(fake.lookups, asked.Terms...)
+			var answers []api.LookedUp
+
+			for _, term := range asked.Terms {
+				answer := api.LookedUp{Name: term.Name, Kind: "skill"}
+
+				if term.Kind != "" {
+					answer.Kind = term.Kind
+				}
+
+				switch strings.ToLower(term.Name) {
+				case "laravel", "laravel framework":
+					answer.Found = &api.Found{Kind: "skill", Level: "skill", Code: "laravel", Name: "Laravel", Place: []string{"IT", "Software Development", "PHP"}, By: "name"}
+				case "php":
+					answer.Found = &api.Found{Kind: "skill", Level: "skill", Code: "php", Name: "PHP", By: "name"}
+				case "composer":
+					answer.Found = &api.Found{Kind: "skill", Level: "specification", Code: "composer", Name: "PHP", Parts: []api.FoundPart{{Level: "specification", Code: "composer", Name: "Composer"}}}
+				}
+
+				answers = append(answers, answer)
+			}
+
+			_ = json.NewEncoder(writer).Encode(map[string]any{"terms": answers})
 		default:
 			writer.WriteHeader(http.StatusNotFound)
 		}
@@ -585,6 +634,142 @@ func TestScanSendsNothingAndPrintsJson(t *testing.T) {
 
 	if len(fake.requests) != 0 {
 		t.Errorf("scan talked to the server: %v", fake.requests)
+	}
+}
+
+// The catalog is kept beside the configuration and fetched again only when the server says it changed.
+func TestTheCatalogIsKeptAndSearched(t *testing.T) {
+	path := isolated(t)
+	fake := newProfilement(t)
+	signedInTo(t, fake)
+
+	out, err := execute("", "catalog")
+
+	if err != nil || !strings.Contains(out, "The catalog of acme: 7 entries, 1 of them the company's own.") ||
+		!strings.Contains(out, "2 skills with 0 specifications") || !strings.Contains(out, "1 industries") {
+		t.Fatalf("catalog: %q, %v", out, err)
+	}
+
+	kept := filepath.Join(filepath.Dir(path), "catalog-"+strings.ReplaceAll(strings.TrimPrefix(fake.server.URL, "http://"), ":", "_")+".json")
+
+	if info, err := os.Stat(kept); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("the local copy: %v %v", info, err)
+	}
+
+	// Unchanged: the server answers 304 and the local copy is used.
+	fake.requests = nil
+
+	if out, err = execute("", "catalog", "--search", "einzel"); err != nil || !strings.Contains(out, "Retail  industry · Trade") {
+		t.Errorf("search by a translation: %q, %v", out, err)
+	}
+
+	if out, err = execute("", "catalog", "--search", "laravel framework"); err != nil ||
+		!strings.Contains(out, "Laravel  skill · IT › Software Development › PHP  (own)  [Laravel Framework]") {
+		t.Errorf("search by a synonym, with the place: %q, %v", out, err)
+	}
+
+	var found []searchResult
+
+	if out, err = execute("", "catalog", "--search", "php", "--json"); err != nil || json.Unmarshal([]byte(out), &found) != nil || len(found) != 2 {
+		t.Errorf("search as JSON: %q, %v", out, err)
+	}
+
+	// A skill's parent is on the level above it (the group "php"), never the skill of the same code.
+	if len(found) == 2 && strings.Join(found[1].Place, " › ") != "" {
+		t.Errorf("the skill PHP names a parent that is not there: %v", found[1].Place)
+	}
+
+	var catalog api.Catalog
+
+	if out, err = execute("", "catalog", "--json"); err != nil || json.Unmarshal([]byte(out), &catalog) != nil || len(catalog.Entries[3].Versions) != 2 ||
+		catalog.Entries[3].Versions[1].Synonyms[0] != "PHP/FI 2" {
+		t.Errorf("catalog as JSON: %v", err)
+	}
+
+	if strings.Join(fake.requests, ",") != "GET /api/v1/catalog,GET /api/v1/catalog,GET /api/v1/catalog,GET /api/v1/catalog" {
+		t.Errorf("requests: %v", fake.requests)
+	}
+
+	// Changed: the new catalog replaces the copy.
+	fake.catalogVersion = "v2"
+
+	if _, err = execute("", "catalog"); err != nil {
+		t.Fatal(err)
+	}
+
+	content, _ := os.ReadFile(kept)
+
+	if !strings.Contains(string(content), `"etag":"\"v2\""`) {
+		t.Errorf("the copy was not replaced: %.200s", content)
+	}
+}
+
+func TestLookupSaysWhatTheCatalogKnows(t *testing.T) {
+	isolated(t)
+	fake := newProfilement(t)
+	signedInTo(t, fake)
+	extra := filepath.Join(t.TempDir(), "extra.json")
+
+	if err := os.WriteFile(extra, []byte(`[{"name": "Laravel Framework", "version": "11.9"}, {"name": "Stage equipment", "kind": "industry"}]`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := execute("", "lookup", "Quuxware", "PHP", "--extra", extra)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, want := range []string{"Known to the catalog (2):", "  PHP\n", "  Laravel Framework 11.9 → Laravel  (IT › Software Development › PHP)",
+		"Not in the catalog (2):\n  Quuxware, Stage equipment"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("lookup lacks %q:\n%s", want, out)
+		}
+	}
+
+	if len(fake.lookups) != 4 || fake.lookups[3].Kind != "industry" || fake.lookups[2].Version != "11.9" {
+		t.Errorf("looked up: %+v", fake.lookups)
+	}
+
+	if _, err := execute("", "lookup", "Retail", "--kind", "sector"); err == nil || !strings.Contains(err.Error(), "--kind") {
+		t.Errorf("an unknown kind: %v", err)
+	}
+
+	if _, err := execute("", "lookup"); err == nil {
+		t.Error("nothing to look up was accepted")
+	}
+}
+
+func TestScanWithTheCatalog(t *testing.T) {
+	isolated(t)
+	fake := newProfilement(t)
+	signedInTo(t, fake)
+	folder := project(t)
+
+	out, err := execute("", "scan", folder, "--catalog")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(out, "The catalog knows 3 of these 3.") || !strings.Contains(out, "Under another name or as a part of a skill:\n  Composer → PHP › Composer") {
+		t.Errorf("scan --catalog: %q", out)
+	}
+
+	var checked []checkedTerm
+
+	if out, err = execute("", "scan", folder, "--catalog", "--json"); err != nil || json.Unmarshal([]byte(out), &checked) != nil {
+		t.Fatalf("json: %q, %v", out, err)
+	}
+
+	for _, term := range checked {
+		if term.Name == "Laravel" && (term.Found == nil || term.Found.Code != "laravel" || term.Package != "laravel/framework") {
+			t.Errorf("Laravel: %+v %+v", term.Term, term.Found)
+		}
+	}
+
+	if len(checked) != 3 || strings.Count(out, `"found":`) != 3 {
+		t.Errorf("every term carries found: %s", out)
 	}
 }
 

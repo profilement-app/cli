@@ -58,6 +58,12 @@ against `SHA256SUMS`, and put `profilement` on your `PATH`.
    profilement update           # proposes an update of one of your projects (the folder's is remembered)
    ```
 
+   `profilement scan --catalog` also says which of the terms Profilement's catalog knows (and under which name or as
+   which part of a skill), and which it does not know yet. `profilement catalog` keeps a copy of the catalog your
+   company sees (fetched again only when it changed; `--search TEXT` finds entries by name, translation or synonym),
+   and `profilement lookup NAME… [--kind KIND] [--extra FILE]` asks which entry each name matches, the same way the
+   review page matches them.
+
    `add` and `update` list your own commits (by `git config user.email`, on every branch, without merges) grouped
    into topics — a ticket like `SHOP-123`, an issue `#42`, a conventional commit's scope `feat(checkout): …`, else
    each commit's subject — and ask which become tasks. Topics with a ticket or scope are suggested (marked `*`).
@@ -93,14 +99,15 @@ project's folder:
 /profilement:update [code]       propose an update of one of your projects
 ```
 
-Claude runs `profilement scan`, searches the project for more, shows you your Git topics to choose from, summarizes
-and asks before sending, and gives you the review page's address. The plugin lives in `claude-plugin/`, its
+Claude runs `profilement scan`, searches the project for more, checks everything against the catalog and names what
+it does not know yet (candidates for the catalog), shows you your Git topics to choose from, summarizes and asks
+before sending, and gives you the review page's address. The plugin lives in `claude-plugin/`, its
 marketplace in `.claude-plugin/marketplace.json`; check both with `claude plugin validate .`.
 
 ## Security
 
-- The token is a personal access token of your Profilement account, limited to sending proposals and listing your
-  projects. It is kept in your user's configuration folder (`profilement/config.json`, readable by you only) and can
+- The token is a personal access token of your Profilement account, limited to sending proposals, listing your
+  projects and reading the catalog. It is kept in your user's configuration folder (`profilement/config.json`, readable by you only) and can
   be deleted any time on your settings page.
 - Only `https` servers are accepted (`http` only on this computer), redirects are never followed, and the remote of
   your Git repository is sent without credentials.

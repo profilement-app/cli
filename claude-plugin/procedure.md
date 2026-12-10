@@ -24,8 +24,10 @@ say so when you hand over its address.
 
 ## 2. What the files name
 
-`profilement scan . --json` lists what the manifests, lock files, Dockerfiles, configuration files and the file types
-name, with versions. Read it; do not repeat these terms later. In PHP projects it also lists the design and
+`profilement scan . --json --catalog` lists what the manifests, lock files, Dockerfiles, configuration files, templates
+and the file types name, with versions, and for each term the catalog entry it matches (`found`, null when the catalog
+does not know it). Read it; do not repeat these terms later. (If `--catalog` fails because the server does not offer it
+yet, run it without.) In PHP projects it also lists the design and
 architecture patterns the code builds, each with its `evidence` (how many classes, some files). Check a few of those
 files: when a pattern does not hold (a folder named "Aggregate" that only sums up data), tell the user, who unticks it
 on the review page; do not add patterns the scan already found.
@@ -66,6 +68,13 @@ Write tool), each `{"name": "Stripe", "version": "", "file": "app/Services/Payme
 what only development uses — or `{"name": "Middleware", "kind": "classification"}`. Tell the user in a few words what
 you found beyond the scan.
 
+Then check them against the catalog: `profilement lookup --extra /tmp/profilement-extra.json --json` answers per term
+with the entry it matches (`found`: name, `place` above it, `parts` for a specification) or null. To find the name the
+catalog uses for something, `profilement catalog --search "<word>"` lists entries by name, translation or synonym.
+Where the catalog knows a term under another name, use the catalog's name. Keep the terms the catalog does not know
+(they are still sent, and the review page shows them), but name them to the user separately — together with the
+scan's terms the catalog does not know — as **candidates for the catalog**: they help Profilement's catalog grow.
+
 ## 3b. The description
 
 By default the tool sends the prose of the manifests' description, the README and `CLAUDE.md` (no code blocks, no
@@ -98,7 +107,8 @@ numbers. Only their titles, dates and commit counts are sent. Without a reposito
 ## 6. Send
 
 Summarize: the project, the number of terms from the files and from your search (name the latter, and the kinds of
-project, roles and industries), the description (the files' or yours), the chosen topics. After the user agrees, run
+project, roles and industries), which terms the catalog does not know yet, the description (the files' or yours), the
+chosen topics. After the user agrees, run
 one command:
 
 ```

@@ -35,9 +35,13 @@ Usage:
   profilement logout                                 forget the token
   profilement whoami                                 show the account the token belongs to
   profilement scan [FOLDER] [--json] [--description] show what would be sent (nothing is sent; --description: the text,
-                   [--no-patterns]                   --no-patterns: without the patterns read from the PHP code)
+                   [--no-patterns] [--catalog]       --no-patterns: without the patterns read from the PHP code,
+                                                     --catalog: say which terms Profilement's catalog knows)
   profilement topics [FOLDER] [--json]               list your Git topics, numbered as add and update offer them
   profilement projects [--json]                      list the projects update may name
+  profilement catalog [--search TEXT] [--json]       the catalog your company sees (kept here, fetched when it changed)
+  profilement lookup [NAME…] [--kind KIND]           which catalog entry each name matches (as the review page
+                     [--extra FILE] [--json]         matches them); --extra: the terms of a file as add takes it
   profilement add [FOLDER] [--name NAME]             propose a new project
   profilement update [FOLDER] [--project CODE]       propose an update of one of your projects
   profilement version
@@ -97,6 +101,10 @@ func run(arguments []string, in io.Reader, out io.Writer) error {
 		return topicsCommand(rest, out)
 	case "projects":
 		return projectsCommand(rest, out)
+	case "catalog":
+		return catalogCommand(rest, out)
+	case "lookup":
+		return lookupCommand(rest, out)
 	case "add", "update":
 		return send(command, rest, ask, out)
 	}
@@ -279,6 +287,7 @@ func scanCommand(arguments []string, out io.Writer) error {
 	showDescription := flags.Bool("description", false, "print the description add and update would send")
 	claudeNotes := flags.Bool("claude-notes", false, "with the notes Claude Code keeps on the folder")
 	noPatterns := flags.Bool("no-patterns", false, "without the patterns read from the PHP code")
+	withCatalog := flags.Bool("catalog", false, "say which terms Profilement's catalog knows (asks the server)")
 
 	if err := parseInterspersed(flags, arguments); err != nil {
 		return err
@@ -315,14 +324,28 @@ func scanCommand(arguments []string, out io.Writer) error {
 		return err
 	}
 
-	if *asJSON {
-		encoder := json.NewEncoder(out)
-		encoder.SetIndent("", "  ")
+	var checked []checkedTerm
 
-		return encoder.Encode(terms)
+	if *withCatalog {
+		if checked, err = checkTerms(terms); err != nil {
+			return err
+		}
+	}
+
+	if *asJSON {
+		if *withCatalog {
+			return printJSON(out, checked)
+		}
+
+		return printJSON(out, terms)
 	}
 
 	printTerms(out, terms)
+
+	if *withCatalog {
+		printChecked(out, checked)
+	}
+
 	printDescription(out, describe.Folder(folder, notesDir(*claudeNotes)))
 
 	if gitlog.IsRepository(folder) {
