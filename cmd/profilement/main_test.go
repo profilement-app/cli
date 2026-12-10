@@ -710,7 +710,7 @@ func TestLookupSaysWhatTheCatalogKnows(t *testing.T) {
 	signedInTo(t, fake)
 	extra := filepath.Join(t.TempDir(), "extra.json")
 
-	if err := os.WriteFile(extra, []byte(`[{"name": "Laravel Framework", "version": "11.9"}, {"name": "Stage equipment", "kind": "industry"}]`), 0o644); err != nil {
+	if err := os.WriteFile(extra, []byte(`[{"name": "Laravel Framework", "version": "11.9"}, {"name": "Shipbuilding", "kind": "industry"}]`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -721,7 +721,7 @@ func TestLookupSaysWhatTheCatalogKnows(t *testing.T) {
 	}
 
 	for _, want := range []string{"Known to the catalog (2):", "  PHP\n", "  Laravel Framework 11.9 → Laravel  (IT › Software Development › PHP)",
-		"Not in the catalog (2):\n  Quuxware, Stage equipment"} {
+		"Not in the catalog (2):\n  Quuxware, Shipbuilding"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("lookup lacks %q:\n%s", want, out)
 		}
