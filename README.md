@@ -8,7 +8,8 @@ It reads files only, no AI and no upload of code: the manifests and lock files (
 `package.json` with `package-lock.json`, `yarn.lock` or `pnpm-lock.yaml`, `go.mod`, `requirements*.txt`,
 `pyproject.toml`, `Gemfile`/`.lock`, `pom.xml`, `build.gradle(.kts)`, `*.csproj`, `Cargo.toml`), the images of
 Dockerfiles and Compose files, DDEV's configuration (PHP, Node.js, web server, database, Xdebug), the configuration
-files of tools (PHPStan, ESLint, Vite, GitHub Actions, GitLab CI, a `justfile` …), the libraries and services
+files of tools (PHPStan, ESLint, Vite, GitHub Actions, GitLab CI, a `justfile` …), the programs shell scripts,
+justfiles and Makefiles run (`docker`, `kubectl`, `rsync`, `mysqldump` …), the libraries and services
 templates load from CDNs (jsDelivr, unpkg, cdnjs, Tailwind's Play CDN, Stripe.js …), and which languages the
 project's files are written in. From Composer also the PHP extensions that name a product (`ext-pdo_odbc`: ODBC), and
 the packages the project does not require itself but its own code imports (Guzzle, Monolog, the PSR interfaces),

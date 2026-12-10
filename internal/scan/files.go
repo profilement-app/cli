@@ -32,6 +32,7 @@ var toolFiles = []struct {
 	{"grumphp.yml", "GrumPHP", true}, {"deploy.php", "Deployer", true}, {"wp-config.php", "WordPress", false},
 	{"pubspec.yaml", "Flutter", false}, {"podfile", "CocoaPods", true}, {"package.swift", "Swift", false},
 	{"terraform.tf", "Terraform", true}, {"main.tf", "Terraform", true}, {"justfile", "just", true}, {".justfile", "just", true},
+	{"nginx.conf", "nginx", false},
 }
 
 // taskRunnerMentions are tools a justfile's or Makefile's recipes run, by a word they use ("ddev xdebug on").

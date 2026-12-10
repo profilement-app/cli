@@ -132,6 +132,9 @@ func byFile(root, relative, name string) []Term {
 	switch {
 	case lower == "justfile" || lower == ".justfile" || lower == "makefile":
 		terms = append(terms, taskRunnerTools(path, relative)...)
+		terms = append(terms, scriptTools(path, relative, true)...)
+	case isShellScript(lower):
+		terms = append(terms, scriptTools(path, relative, false)...)
 	case isTemplate(lower):
 		terms = append(terms, cdnTerms(path, relative)...)
 	}

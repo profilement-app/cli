@@ -404,6 +404,31 @@ func TestLibrariesCopiedIntoTheWebRootAreNotTheProjects(t *testing.T) {
 	}
 }
 
+func TestTheCommandsShellScriptsRun(t *testing.T) {
+	found := byName(t, write(t, map[string]string{
+		"scripts/deploy.sh": "#!/usr/bin/env bash\n# kubectl is not used any more\nif [ -n \"$1\" ]; then docker compose up -d\nfi\n" +
+			"ids=$(docker ps -q)\nsudo rsync -a build/ server:/srv\necho \"run terraform apply by hand\"\nterraformer import\n",
+		"Makefile":   "dump:\n\t@mysqldump app > dump.sql\n",
+		"nginx.conf": "server { listen 80; }\n",
+	}))
+
+	for _, want := range []string{"Docker Compose", "Docker", "rsync", "MySQL", "nginx"} {
+		if _, ok := found[want]; !ok {
+			t.Errorf("%s is missing: %v", want, found)
+		}
+	}
+
+	for _, unwanted := range []string{"Kubernetes", "Terraform"} {
+		if _, ok := found[unwanted]; ok {
+			t.Errorf("%s came from a comment, an echo's text or a longer word", unwanted)
+		}
+	}
+
+	if !found["MySQL"].Dev || found["Docker"].Dev {
+		t.Errorf("a Makefile's tools are for development, a script's are not: %+v %+v", found["MySQL"], found["Docker"])
+	}
+}
+
 func TestDDEVWithoutItsDatabase(t *testing.T) {
 	found := byName(t, write(t, map[string]string{
 		".ddev/config.yaml": "database:\n  type: postgres\n  version: \"16\"\nomit_containers: [db, ddev-ssh-agent]\n",
