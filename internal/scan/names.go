@@ -106,7 +106,9 @@ var knownNames = map[string]map[string]string{
 		"org.springframework.boot:*": "Spring Boot", "org.springframework:*": "Spring Framework", "org.hibernate:*": "Hibernate",
 		"org.hibernate.orm:*": "Hibernate", "junit:junit": "JUnit", "org.junit.jupiter:*": "JUnit", "org.mockito:*": "Mockito",
 		"org.projectlombok:lombok": "Lombok", "com.fasterxml.jackson.core:*": "Jackson", "org.apache.kafka:*": "Apache Kafka",
-		"io.quarkus:*": "Quarkus", "io.micronaut:*": "Micronaut", "org.springframework.cloud:*": "Spring Cloud",
+		"io.quarkus:*": "Quarkus", "io.quarkus.platform:quarkus-bom": "Quarkus", "io.quarkus.platform:*": "Quarkus",
+		"org.postgresql:postgresql": "PostgreSQL", "com.mysql:mysql-connector-j": "MySQL", "mysql:mysql-connector-java": "MySQL",
+		"org.mariadb.jdbc:*": "MariaDB", "io.micronaut:*": "Micronaut", "org.springframework.cloud:*": "Spring Cloud",
 		"org.springframework.security:*": "Spring Security", "org.apache.camel:*": "Apache Camel", "org.liquibase:*": "Liquibase",
 		"org.flywaydb:*": "Flyway", "org.testcontainers:*": "Testcontainers", "io.rest-assured:*": "REST Assured",
 		"org.seleniumhq.selenium:*": "Selenium", "org.apache.logging.log4j:*": "Log4j", "ch.qos.logback:*": "Logback",
@@ -146,6 +148,7 @@ var addOns = map[string]bool{
 	// Symfony's packages with versions of their own (its components share Symfony's).
 	"symfony/flex": true, "symfony/maker-bundle": true, "symfony/monolog-bundle": true, "symfony/webpack-encore-bundle": true,
 	"symfony/stimulus-bundle": true, "symfony/panther": true, "php-webdriver/webdriver": true, "facebook/webdriver": true, "cors": true,
+	"org.postgresql:postgresql": true, "com.mysql:mysql-connector-j": true, "mysql:mysql-connector-java": true,
 	// The standards' interface packages (psr/log 3 is no PSR-3 version) and Symfony's bridges to services.
 	"psr/log": true, "psr/cache": true, "psr/http-message": true, "psr/container": true, "psr/link": true,
 	"psr/event-dispatcher": true, "psr/http-server-handler": true, "psr/http-server-middleware": true,
@@ -158,7 +161,7 @@ var addOns = map[string]bool{
 // otherVersions are families whose packages have version numbers of their own (doctrine/doctrine-bundle 2.19 beside
 // doctrine/orm 3.7, phpstan/extension-installer 1.4 beside phpstan/phpstan 2.1, symfony/polyfill-mbstring 1.33 beside
 // Symfony 7): only a package knownNames names exactly gives the product's version.
-var otherVersions = []string{"doctrine/", "akeneo/", "phpstan/", "phpdocumentor/", "league/flysystem", "sentry/", "pimcore/", "spryker/", "oro/", "symfony/polyfill", "guzzlehttp/", "php-http/", "@tailwindcss/", "@fortawesome/", "magento/", "community-engineering/", "allure-framework/", "codeception/", "yajra/", "socialiteproviders/", "@types/", "@elastic/"}
+var otherVersions = []string{"doctrine/", "akeneo/", "phpstan/", "phpdocumentor/", "league/flysystem", "sentry/", "pimcore/", "spryker/", "oro/", "symfony/polyfill", "guzzlehttp/", "php-http/", "@tailwindcss/", "@fortawesome/", "magento/", "community-engineering/", "allure-framework/", "codeception/", "yajra/", "socialiteproviders/", "@types/", "@elastic/", "org.mariadb.jdbc:"}
 
 // versionless says a package's version is not its product's (addOns, otherVersions).
 func versionless(pkg string) bool {

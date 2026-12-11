@@ -475,6 +475,33 @@ func TestALabelledPluginGuessesItsProduct(t *testing.T) {
 	}
 }
 
+func TestAMavenBOMPropertiesAndTheProductsExtensionsBring(t *testing.T) {
+	found := byName(t, write(t, map[string]string{
+		"pom.xml": `<project>
+	<properties><maven.compiler.release>25</maven.compiler.release><quarkus.platform.version>4.0.2</quarkus.platform.version></properties>
+	<dependencyManagement><dependencies><dependency><groupId>io.quarkus.platform</groupId><artifactId>quarkus-bom</artifactId>
+		<version>${quarkus.platform.version}</version><type>pom</type><scope>import</scope></dependency></dependencies></dependencyManagement>
+	<dependencies>
+		<dependency><groupId>io.quarkus</groupId><artifactId>quarkus-hibernate-orm-panache</artifactId></dependency>
+		<dependency><groupId>io.quarkus</groupId><artifactId>quarkus-jdbc-postgresql</artifactId></dependency>
+		<dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId><version>42.7.8</version></dependency>
+		<dependency><groupId>io.quarkus</groupId><artifactId>quarkus-junit</artifactId><scope>test</scope></dependency>
+	</dependencies></project>`,
+	}))
+
+	expect(t, found, "Java", "25", false)
+	expect(t, found, "Quarkus", "4.0.2", false)
+	expect(t, found, "Hibernate", "", false)
+	expect(t, found, "Panache", "", false)
+	// The driver's version (42.7) is not PostgreSQL's.
+	expect(t, found, "PostgreSQL", "", false)
+	expect(t, found, "JUnit", "", true)
+
+	if _, ok := found["quarkus-bom"]; ok {
+		t.Error("the BOM import was named by its artifact")
+	}
+}
+
 func TestDDEVWithoutItsDatabase(t *testing.T) {
 	found := byName(t, write(t, map[string]string{
 		".ddev/config.yaml": "database:\n  type: postgres\n  version: \"16\"\nomit_containers: [db, ddev-ssh-agent]\n",

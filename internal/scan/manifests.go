@@ -196,6 +196,26 @@ var alsoNames = map[string][]string{
 	"league/flysystem-sftp-v3": {"SFTP"}, "league/flysystem-sftp": {"SFTP"}, "league/flysystem-ftp": {"FTP"},
 	"league/flysystem-aws-s3-v3": {"Amazon S3"}, "league/flysystem-google-cloud-storage": {"Google Cloud Storage"},
 	"league/flysystem-azure-blob-storage": {"Azure Blob Storage"},
+	// Quarkus's extensions and Spring Boot's starters bring the product they connect to.
+	"io.quarkus:quarkus-jdbc-postgresql": {"PostgreSQL"}, "io.quarkus:quarkus-reactive-pg-client": {"PostgreSQL"},
+	"io.quarkus:quarkus-jdbc-mysql": {"MySQL"}, "io.quarkus:quarkus-jdbc-mariadb": {"MariaDB"},
+	"io.quarkus:quarkus-jdbc-oracle": {"Oracle Database"}, "io.quarkus:quarkus-jdbc-mssql": {"Microsoft SQL Server"},
+	"io.quarkus:quarkus-hibernate-orm": {"Hibernate"}, "io.quarkus:quarkus-hibernate-orm-panache": {"Hibernate", "Panache"},
+	"io.quarkus:quarkus-rest-jackson": {"Jackson"}, "io.quarkus:quarkus-rest-client-jackson": {"Jackson"},
+	"io.quarkus:quarkus-resteasy-jackson": {"Jackson"}, "io.quarkus:quarkus-smallrye-health": {"MicroProfile Health"},
+	"io.quarkus:quarkus-smallrye-openapi": {"OpenAPI"}, "io.quarkus:quarkus-junit": {"JUnit"},
+	"io.quarkus:quarkus-junit5": {"JUnit"}, "io.quarkus:quarkus-kafka-client": {"Apache Kafka"},
+	"io.quarkus:quarkus-messaging-kafka": {"Apache Kafka"}, "io.quarkus:quarkus-redis-client": {"Redis"},
+	"io.quarkus:quarkus-mongodb-client": {"MongoDB"}, "io.quarkus:quarkus-oidc": {"OpenID Connect"},
+	"io.quarkus:quarkus-micrometer": {"Micrometer"}, "io.quarkus:quarkus-opentelemetry": {"OpenTelemetry"},
+	"io.quarkus:quarkus-grpc": {"gRPC"}, "io.quarkus:quarkus-flyway": {"Flyway"}, "io.quarkus:quarkus-liquibase": {"Liquibase"},
+	"org.flywaydb:flyway-database-postgresql": {"PostgreSQL"}, "org.flywaydb:flyway-mysql": {"MySQL"},
+	"org.springframework.boot:spring-boot-starter-data-jpa":     {"Hibernate"},
+	"org.springframework.boot:spring-boot-starter-data-redis":   {"Redis"},
+	"org.springframework.boot:spring-boot-starter-data-mongodb": {"MongoDB"},
+	"org.springframework.boot:spring-boot-starter-amqp":         {"RabbitMQ"},
+	"org.springframework.boot:spring-boot-starter-thymeleaf":    {"Thymeleaf"},
+	"org.springframework.boot:spring-boot-starter-security":     {"Spring Security"},
 }
 
 // publicGitHosts are where public packages are cloned from.
@@ -559,7 +579,27 @@ var (
 	mavenVersion  = xmlTag("version")
 	mavenScope    = xmlTag("scope")
 	javaVersion   = regexp.MustCompile(`<(?:java\.version|maven\.compiler\.(?:source|release))>\s*([0-9.]+)\s*<`)
+	// mavenProperties is the <properties> block; mavenProperty one value in it.
+	mavenProperties = regexp.MustCompile(`(?s)<properties>(.*?)</properties>`)
+	mavenProperty   = regexp.MustCompile(`<([A-Za-z0-9._-]+)>\s*([^<]*?)\s*</([A-Za-z0-9._-]+)>`)
+	mavenReference  = regexp.MustCompile(`^\$\{([^}]+)\}$`)
 )
+
+// mavenPropertiesOf are the pom's own properties ("quarkus.platform.version": "4.0.2"), so a version written as
+// "${quarkus.platform.version}" is read.
+func mavenPropertiesOf(content string) map[string]string {
+	properties := map[string]string{}
+
+	if block := mavenProperties.FindStringSubmatch(content); block != nil {
+		for _, match := range mavenProperty.FindAllStringSubmatch(block[1], -1) {
+			if match[1] == match[3] {
+				properties[match[1]] = match[2]
+			}
+		}
+	}
+
+	return properties
+}
 
 // maven reads pom.xml: the parent (Spring Boot), the Java version and the dependencies.
 func maven(path, relative string) []Term {
@@ -570,18 +610,22 @@ func maven(path, relative string) []Term {
 		terms[0].Version = match[1]
 	}
 
+	properties := mavenPropertiesOf(content)
+
 	if parent := mavenParent.FindStringSubmatch(content); parent != nil {
-		terms = append(terms, mavenTerm(parent[1], relative))
+		terms = append(terms, mavenTerms(parent[1], relative, properties)...)
 	}
 
 	for _, dependency := range mavenDependency.FindAllStringSubmatch(content, -1) {
-		terms = append(terms, mavenTerm(dependency[1], relative))
+		terms = append(terms, mavenTerms(dependency[1], relative, properties)...)
 	}
 
 	return terms
 }
 
-func mavenTerm(body, relative string) Term {
+// mavenTerms are a dependency's product and those it brings besides (alsoNames); a version given by a property is
+// read from properties.
+func mavenTerms(body, relative string, properties map[string]string) []Term {
 	field := func(pattern *regexp.Regexp) string {
 		if match := pattern.FindStringSubmatch(body); match != nil {
 			return match[1]
@@ -592,11 +636,22 @@ func mavenTerm(body, relative string) Term {
 	coordinates := strings.ToLower(field(mavenGroup) + ":" + field(mavenArtifact))
 	version := field(mavenVersion)
 
+	if reference := mavenReference.FindStringSubmatch(version); reference != nil {
+		version = properties[reference[1]]
+	}
+
 	if strings.HasPrefix(version, "$") {
 		version = ""
 	}
 
-	return Term{Name: displayName("maven", coordinates), Package: coordinates, Version: versionOf(version), File: relative, Dev: field(mavenScope) == "test"}
+	dev := field(mavenScope) == "test"
+	terms := []Term{{Name: displayName("maven", coordinates), Package: coordinates, Version: versionOf(version), File: relative, Dev: dev}}
+
+	for _, also := range alsoNames[coordinates] {
+		terms = append(terms, Term{Name: also, Package: coordinates, File: relative, Dev: dev})
+	}
+
+	return terms
 }
 
 var (
