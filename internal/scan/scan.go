@@ -149,6 +149,8 @@ func byFile(root, relative, name string) []Term {
 		return composeFile(path, relative)
 	case isDDEVConfig(relative):
 		return ddevConfig(path, relative)
+	case name == "ads.json":
+		return anodosys(path, relative)
 	}
 
 	terms := toolsByFile(relative, name)

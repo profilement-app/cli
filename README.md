@@ -8,7 +8,8 @@ It reads files only, no AI and no upload of code: the manifests and lock files (
 `package.json` with `package-lock.json`, `yarn.lock` or `pnpm-lock.yaml`, `go.mod`, `requirements*.txt`,
 `pyproject.toml`, `Gemfile`/`.lock`, `pom.xml`, `build.gradle(.kts)` with Gradle's version catalog
 `gradle/libs.versions.toml`, `*.csproj`, `Cargo.toml`), the images of
-Dockerfiles and Compose files, DDEV's configuration (PHP, Node.js, web server, database, Xdebug), the configuration
+Dockerfiles and Compose files, DDEV's configuration (PHP, Node.js, web server, database, Xdebug), Anodosys's
+`ads.json` (the services its development containers require, their images), the configuration
 files of tools (PHPStan, ESLint, Vite, GitHub Actions, GitLab CI, a `justfile` …), the programs shell scripts,
 justfiles and Makefiles run (`docker`, `kubectl`, `rsync`, `mysqldump` …), the libraries and services
 templates load from CDNs (jsDelivr, unpkg, cdnjs, Tailwind's Play CDN, Stripe.js …), and which languages the

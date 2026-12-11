@@ -557,6 +557,37 @@ dependencies {
 	}
 }
 
+func TestAnAnodosysConfigurationGivesItsServicesAndImages(t *testing.T) {
+	found := byName(t, write(t, map[string]string{
+		"ads.json": `{
+	"require": ["{{{web}}}/framework/laravel/13.5.json", "{{{web}}}/fpm/8.4.json", "{{{dev}}}/database/postgresql/18.json"],
+	"extensions": {"web": "^1.0"},
+	"shop": {"imageName": "cosyses/ubuntu", "imageTag": "26.04"}
+}`,
+		"site/ads.json": `{"slots": [{"id": "top", "size": "728x90"}]}`,
+	}))
+
+	expect(t, found, "Anodosys", "", true)
+	expect(t, found, "PostgreSQL", "18", true)
+	expect(t, found, "PHP", "8.4", true)
+	expect(t, found, "PHP-FPM", "8.4", true)
+	expect(t, found, "Ubuntu", "26.04", true)
+
+	if _, ok := found["Laravel"]; ok {
+		t.Error("a framework's version was taken from the development containers")
+	}
+}
+
+func TestAnAdsFileThatIsNoAnodosysConfigurationGivesNothing(t *testing.T) {
+	found := byName(t, write(t, map[string]string{
+		"ads.json": `{"slots": [{"id": "top", "size": "728x90"}]}`,
+	}))
+
+	if _, ok := found["Anodosys"]; ok {
+		t.Error("an advertising file was taken for Anodosys")
+	}
+}
+
 func TestDDEVWithoutItsDatabase(t *testing.T) {
 	found := byName(t, write(t, map[string]string{
 		".ddev/config.yaml": "database:\n  type: postgres\n  version: \"16\"\nomit_containers: [db, ddev-ssh-agent]\n",
