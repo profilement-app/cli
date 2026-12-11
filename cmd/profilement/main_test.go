@@ -901,8 +901,8 @@ func TestSuggestOffersTermsForTheCompanysListAndSaysWhatBecameOfThem(t *testing.
 		t.Fatal(err)
 	}
 
-	for _, want := range []string{"(3, the latest first)", "open     Quuxware (skill, met 3 times)", "accepted Frobnicator (skill, met 1 times) → Frob",
-		"declined Chief Wizard (role, met 1 times): a title, no role"} {
+	for _, want := range []string{"(3, the latest first)", "open     Quuxware (skill, met 3 times)", "accepted Frobnicator (skill, met once) → Frob",
+		"declined Chief Wizard (role, met once): a title, no role"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("suggestions lacks %q:\n%s", want, out)
 		}

@@ -438,7 +438,7 @@ func printSuggested(out io.Writer, answers []api.Suggested) {
 		switch answer.Result {
 		case "suggested":
 			if answer.Count > 0 {
-				line += fmt.Sprintf(" (met %d times)", answer.Count)
+				line += " (" + metTimes(answer.Count) + ")"
 			}
 		case "known":
 			if answer.Entry != nil && !strings.EqualFold(answer.Entry.Name, answer.Name) {
@@ -464,6 +464,15 @@ func printSuggested(out io.Writer, answers []api.Suggested) {
 			fmt.Fprintf(out, "%s (%d):\n  %s\n", group.title, len(lines), strings.Join(lines, "\n  "))
 		}
 	}
+}
+
+// metTimes says how often a term was met ("met once", "met 3 times").
+func metTimes(count int) string {
+	if count == 1 {
+		return "met once"
+	}
+
+	return fmt.Sprintf("met %d times", count)
 }
 
 // suggestionsCommand lists the company's list of terms and what became of them.
@@ -500,7 +509,7 @@ func suggestionsCommand(arguments []string, out io.Writer) error {
 	fmt.Fprintf(out, "The company's list of terms (%d, the latest first):\n", len(listed))
 
 	for _, term := range listed {
-		line := fmt.Sprintf("  %-8s %s (%s, met %d times)", term.State, term.Name, kindLabel(term.Kind), term.Count)
+		line := fmt.Sprintf("  %-8s %s (%s, %s)", term.State, term.Name, kindLabel(term.Kind), metTimes(term.Count))
 
 		switch {
 		case term.State == "accepted" && term.EntryName != "":
