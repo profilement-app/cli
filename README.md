@@ -68,6 +68,13 @@ against `SHA256SUMS`, and put `profilement` on your `PATH`.
    and `profilement lookup NAME… [--kind KIND] [--extra FILE]` asks which entry each name matches, the same way the
    review page matches them.
 
+   What the catalog lacks can be put on your company's list of terms, where it is reviewed and placed later:
+   `profilement suggest NAME… [--kind KIND] [--context WORDS]` (words the names were met beside, comma-separated),
+   `--extra FILE` (`[{"name": "pg_trgm", "kind": "skill", "contexts": ["PostgreSQL"]}]`), or `--scan FOLDER` for
+   what a folder's scan finds and the catalog does not know (with its package and manifest as contexts).
+   `profilement suggestions` lists the company's terms and what became of them (open, accepted with the entry it
+   became, declined with the reason).
+
    `add` and `update` list your own commits (by `git config user.email`, on every branch, without merges) grouped
    into topics — a ticket like `SHOP-123`, an issue `#42`, a conventional commit's scope `feat(checkout): …`, else
    each commit's subject — and ask which become tasks. Topics with a ticket or scope are suggested (marked `*`).
@@ -105,13 +112,14 @@ project's folder:
 
 Claude runs `profilement scan`, searches the project for more, checks everything against the catalog and names what
 it does not know yet (candidates for the catalog), shows you your Git topics to choose from, summarizes and asks
-before sending, and gives you the review page's address. The plugin lives in `claude-plugin/`, its
+before sending, and gives you the review page's address. Afterwards it offers to put the candidates on your company's
+list of terms. The plugin lives in `claude-plugin/`, its
 marketplace in `.claude-plugin/marketplace.json`; check both with `claude plugin validate .`.
 
 ## Security
 
 - The token is a personal access token of your Profilement account, limited to sending proposals, listing your
-  projects and reading the catalog. It is kept in your user's configuration folder (`profilement/config.json`, readable by you only) and can
+  projects, reading the catalog and suggesting terms for it. It is kept in your user's configuration folder (`profilement/config.json`, readable by you only) and can
   be deleted any time on your settings page.
 - Only `https` servers are accepted (`http` only on this computer), redirects are never followed, and the remote of
   your Git repository is sent without credentials.

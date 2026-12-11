@@ -165,6 +165,119 @@ func (client *Client) Lookup(terms []Term) ([]LookedUp, error) {
 	return all, nil
 }
 
+// Suggestion is a term the catalog lacks, offered for the company's list of terms (where its place is found later).
+type Suggestion struct {
+	Name string `json:"name"`
+	// Kind is skill (empty), classification, role or industry.
+	Kind string `json:"kind,omitempty"`
+	// Contexts are words it was met beside (its product, package, ecosystem): at most 20, each up to 120 characters.
+	Contexts []string `json:"contexts,omitempty"`
+}
+
+// SuggestionSource says where suggestions come from: a project's code or reference and a label for people.
+type SuggestionSource struct {
+	Project string `json:"project,omitempty"`
+	Label   string `json:"label,omitempty"`
+}
+
+// Suggested is the answer for one suggestion: created, suggested (listed already, met once more), known (the
+// catalog knows it: Entry), excluded (a term left out: Reason) or refused.
+type Suggested struct {
+	Name   string `json:"name"`
+	Kind   string `json:"kind"`
+	Result string `json:"result"`
+	Code   string `json:"code,omitempty"`
+	Count  int    `json:"count,omitempty"`
+	Status string `json:"status,omitempty"`
+	Entry  *Found `json:"entry,omitempty"`
+	Reason string `json:"reason,omitempty"`
+}
+
+// ListedTerm is a term on the company's list: open, accepted (placed, Entry "<kind>:<level>:<code>") or declined.
+type ListedTerm struct {
+	Code      string `json:"code"`
+	Kind      string `json:"kind"`
+	Name      string `json:"name"`
+	Count     int    `json:"count"`
+	State     string `json:"state"`
+	Status    string `json:"status,omitempty"`
+	Outcome   string `json:"outcome,omitempty"`
+	Entry     string `json:"entry,omitempty"`
+	EntryName string `json:"entryName,omitempty"`
+	Reason    string `json:"reason,omitempty"`
+	FirstSeen string `json:"firstSeen,omitempty"`
+	LastSeen  string `json:"lastSeen,omitempty"`
+}
+
+const (
+	maxContexts      = 20
+	maxContextLength = 120
+)
+
+// Suggest offers terms for the company's list of terms, in chunks of at most 1000, and answers per term.
+func (client *Client) Suggest(suggestions []Suggestion, source SuggestionSource) ([]Suggested, error) {
+	var all []Suggested
+
+	for index := range suggestions {
+		suggestions[index].Contexts = fitContexts(suggestions[index].Contexts)
+	}
+
+	for start := 0; start < len(suggestions); start += maxLookup {
+		chunk := suggestions[start:min(start+maxLookup, len(suggestions))]
+		var answer struct {
+			Terms []Suggested `json:"terms"`
+		}
+		body := struct {
+			Terms  []Suggestion     `json:"terms"`
+			Source SuggestionSource `json:"source"`
+		}{chunk, source}
+
+		if err := client.do(http.MethodPost, "/api/v1/catalog/suggestions", body, &answer); err != nil {
+			return nil, err
+		}
+
+		all = append(all, answer.Terms...)
+	}
+
+	return all, nil
+}
+
+// fitContexts keeps contexts within the API's limits: no empty or repeated word, each cut to 120 characters, at most 20.
+func fitContexts(contexts []string) []string {
+	var kept []string
+	seen := map[string]bool{}
+
+	for _, context := range contexts {
+		context = strings.TrimSpace(context)
+
+		if runes := []rune(context); len(runes) > maxContextLength {
+			context = string(runes[:maxContextLength])
+		}
+
+		if context == "" || seen[strings.ToLower(context)] || len(kept) == maxContexts {
+			continue
+		}
+
+		seen[strings.ToLower(context)] = true
+		kept = append(kept, context)
+	}
+
+	return kept
+}
+
+// Suggestions is the company's list of terms, the latest first.
+func (client *Client) Suggestions() ([]ListedTerm, error) {
+	var answer struct {
+		Terms []ListedTerm `json:"terms"`
+	}
+
+	if err := client.do(http.MethodGet, "/api/v1/catalog/suggestions", nil, &answer); err != nil {
+		return nil, err
+	}
+
+	return answer.Terms, nil
+}
+
 // levels are each kind's levels, top first: an entry's parent is on the level above its own.
 var levels = map[string][]string{
 	"skill":          {"domain", "category", "group", "skill", "specification"},

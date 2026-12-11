@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -28,6 +29,9 @@ type profilement struct {
 	// catalogVersion is the catalog's ETag (without quotes); lookups are the terms looked up.
 	catalogVersion string
 	lookups        []api.Term
+	// suggestions are the terms suggested, sources where they came from.
+	suggestions []api.Suggestion
+	sources     []api.SuggestionSource
 }
 
 func newProfilement(t *testing.T) *profilement {
@@ -81,6 +85,42 @@ func newProfilement(t *testing.T) *profilement {
 				{"kind": "skill", "level": "skill", "code": "laravel", "parent": "php", "name": "Laravel", "synonyms": ["Laravel Framework"], "own": true},
 				{"kind": "industry", "level": "sector", "code": "trade", "name": "Trade"},
 				{"kind": "industry", "level": "industry", "code": "retail", "parent": "trade", "name": "Retail", "translations": {"de": "Einzelhandel"}}]}`))
+		case "/api/v1/catalog/suggestions":
+			if request.Method == http.MethodGet {
+				_, _ = writer.Write([]byte(`{"terms": [
+					{"code": "t2", "kind": "skill", "name": "Quuxware", "count": 3, "state": "open", "status": "open"},
+					{"code": "t1", "kind": "skill", "name": "Frobnicator", "count": 1, "state": "accepted", "entry": "skill:skill:frob", "entryName": "Frob"},
+					{"code": "t0", "kind": "role", "name": "Chief Wizard", "count": 1, "state": "declined", "reason": "a title, no role"}]}`))
+
+				return
+			}
+
+			var asked struct {
+				Terms  []api.Suggestion     `json:"terms"`
+				Source api.SuggestionSource `json:"source"`
+			}
+			body, _ := io.ReadAll(request.Body)
+			_ = json.Unmarshal(body, &asked)
+			fake.suggestions = append(fake.suggestions, asked.Terms...)
+			fake.sources = append(fake.sources, asked.Source)
+			var answers []api.Suggested
+
+			for _, term := range asked.Terms {
+				answer := api.Suggested{Name: term.Name, Kind: "skill", Result: "created", Code: "new"}
+
+				switch strings.ToLower(term.Name) {
+				case "php":
+					answer.Result, answer.Entry = "known", &api.Found{Kind: "skill", Level: "skill", Code: "php", Name: "PHP"}
+				case "quuxware":
+					answer.Result, answer.Count = "suggested", 4
+				case "test":
+					answer.Result, answer.Reason = "excluded", "a general word"
+				}
+
+				answers = append(answers, answer)
+			}
+
+			_ = json.NewEncoder(writer).Encode(map[string]any{"terms": answers})
 		case "/api/v1/catalog/lookup":
 			var asked struct {
 				Terms []api.Term `json:"terms"`
@@ -815,6 +855,107 @@ func TestAPluginsProductIsAddedWhenTheCatalogKnowsIt(t *testing.T) {
 
 	if out, _ = execute("", "scan", folder, "--no-patterns"); strings.Contains(out, "Fancy,") {
 		t.Errorf("without the catalog nothing is guessed: %s", out)
+	}
+}
+
+func TestSuggestOffersTermsForTheCompanysListAndSaysWhatBecameOfThem(t *testing.T) {
+	isolated(t)
+	fake := newProfilement(t)
+	signedInTo(t, fake)
+	extra := filepath.Join(t.TempDir(), "suggest.json")
+
+	if err := os.WriteFile(extra, []byte(`[{"name": "Grand Wizard", "kind": "role", "contexts": ["magic"]}, {"name": "Test"}]`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := execute("", "suggest", "pg_trgm", "Quuxware", "PHP", "--context", "PostgreSQL, search", "--extra", extra, "--label", "a trial")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, want := range []string{"Added to the company's list of terms (2):\n  pg_trgm\n  Grand Wizard",
+		"Listed already, met once more (1):\n  Quuxware (met 4 times)", "Known to the catalog, not listed (1):\n  PHP",
+		"Left out (1):\n  Test: a general word"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("suggest lacks %q:\n%s", want, out)
+		}
+	}
+
+	if len(fake.suggestions) != 5 || strings.Join(fake.suggestions[0].Contexts, "|") != "PostgreSQL|search" ||
+		fake.suggestions[3].Kind != "role" || fake.sources[0].Label != "profilement-cli dev: a trial" {
+		t.Errorf("sent: %+v from %+v", fake.suggestions, fake.sources)
+	}
+
+	if _, err := execute("", "suggest"); err == nil {
+		t.Error("nothing to suggest was accepted")
+	}
+
+	if _, err := execute("", "suggest", "X", "--kind", "sector"); err == nil {
+		t.Error("an unknown kind was accepted")
+	}
+
+	out, err = execute("", "suggestions")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, want := range []string{"(3, the latest first)", "open     Quuxware (skill, met 3 times)", "accepted Frobnicator (skill, met 1 times) → Frob",
+		"declined Chief Wizard (role, met 1 times): a title, no role"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("suggestions lacks %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestSuggestFromAScanSendsWhatTheCatalogDoesNotKnow(t *testing.T) {
+	isolated(t)
+	fake := newProfilement(t)
+	signedInTo(t, fake)
+	folder := t.TempDir()
+
+	if err := os.WriteFile(filepath.Join(folder, "composer.json"), []byte(`{"require": {"php": "^8.3", "acme/quuxware": "^1.0"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := execute("", "suggest", "--scan", folder); err != nil {
+		t.Fatal(err)
+	}
+
+	// PHP is known to the catalog (the fake's lookup), Composer as PHP's part; only quuxware is suggested.
+	if len(fake.suggestions) != 1 || fake.suggestions[0].Name != "quuxware" ||
+		strings.Join(fake.suggestions[0].Contexts, "|") != "acme/quuxware|composer.json" || fake.sources[0].Label != "profilement-cli dev: "+filepath.Base(folder) {
+		t.Errorf("sent: %+v from %+v", fake.suggestions, fake.sources)
+	}
+}
+
+func TestContextsAreKeptWithinTheAPIsLimits(t *testing.T) {
+	isolated(t)
+	fake := newProfilement(t)
+	signedInTo(t, fake)
+	var contexts []string
+
+	for index := range 25 {
+		contexts = append(contexts, "word"+strconv.Itoa(index))
+	}
+
+	contexts = append([]string{strings.Repeat("x", 200), "", "word0"}, contexts...)
+	extra := filepath.Join(t.TempDir(), "suggest.json")
+	encoded, _ := json.Marshal([]api.Suggestion{{Name: "Quux", Contexts: contexts}})
+
+	if err := os.WriteFile(extra, encoded, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := execute("", "suggest", "--extra", extra); err != nil {
+		t.Fatal(err)
+	}
+
+	sent := fake.suggestions[0].Contexts
+
+	if len(sent) != 20 || len([]rune(sent[0])) != 120 || sent[1] != "word0" || sent[2] != "word1" {
+		t.Errorf("contexts sent: %q", sent)
 	}
 }
 

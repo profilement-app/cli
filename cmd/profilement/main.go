@@ -42,6 +42,11 @@ Usage:
   profilement catalog [--search TEXT] [--json]       the catalog your company sees (kept here, fetched when it changed)
   profilement lookup [NAME…] [--kind KIND]           which catalog entry each name matches (as the review page
                      [--extra FILE] [--json]         matches them); --extra: the terms of a file as add takes it
+  profilement suggest [NAME…] [--kind KIND]          offer terms the catalog lacks for your company's list of terms
+                      [--context WORDS] [--extra FILE] (--context: words they were met beside, comma-separated;
+                      [--scan FOLDER] [--project CODE] --extra: [{"name", "kind", "contexts"}]; --scan: what the
+                      [--label TEXT] [--json]        folder's scan finds and the catalog does not know)
+  profilement suggestions [--json]                   your company's list of terms and what became of them
   profilement add [FOLDER] [--name NAME]             propose a new project
   profilement update [FOLDER] [--project CODE]       propose an update of one of your projects
   profilement version
@@ -105,6 +110,10 @@ func run(arguments []string, in io.Reader, out io.Writer) error {
 		return catalogCommand(rest, out)
 	case "lookup":
 		return lookupCommand(rest, out)
+	case "suggest":
+		return suggestCommand(rest, out)
+	case "suggestions":
+		return suggestionsCommand(rest, out)
 	case "add", "update":
 		return send(command, rest, ask, out)
 	}

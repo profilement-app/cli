@@ -79,7 +79,8 @@ not see the scan's terms. Give a word with several meanings its specific name ("
 names what the project is about but adds no skill to it, so look for a more specific term (`catalog --search`) and
 otherwise keep it as a candidate. Keep the terms the catalog does not know
 (they are still sent, and the review page shows them), but name them to the user separately — together with the
-scan's terms the catalog does not know — as **candidates for the catalog**: they help Profilement's catalog grow.
+scan's terms the catalog does not know — as **candidates for the catalog**: they help Profilement's catalog grow
+(step 7 puts them on the company's list of terms).
 
 ## 3b. The description
 
@@ -127,3 +128,20 @@ repository; `--no-description` sends none.) The answer is JSON with `review_url`
 them to choose the customer (for a new project), untick what does not apply and press "Apply" there — nothing is added
 before. The review page also offers the kinds of project, roles and industries it found, and the skills the
 description names.
+
+## 7. Suggest the candidates
+
+Offer the user to put the candidates for the catalog on the company's list of terms, where they are reviewed and
+placed later. After they agree, write them into a file **outside the project** (for example
+`/tmp/profilement-suggest.json`) as `[{"name": "pg_trgm", "kind": "skill", "contexts": ["PostgreSQL", "search"]}]` —
+`contexts` are a few words the term was met beside (its product, package, ecosystem; no customer names), so whoever
+places it later knows what it means — and run
+
+```
+profilement suggest --extra /tmp/profilement-suggest.json --scan . --json
+```
+
+(`--scan .` adds the scan's terms the catalog does not know.) Each answer's `result` is `created`, `suggested` (listed
+already, met once more), `known` (the catalog knows it after all: `entry`), `excluded` (left out: `reason`) or
+`refused`. Tell the user briefly what was added. `profilement suggestions --json` lists the company's terms and what
+became of them: do not suggest a `declined` one again.

@@ -250,6 +250,273 @@ func lookupCommand(arguments []string, out io.Writer) error {
 	return nil
 }
 
+// suggestCommand offers terms the catalog lacks for the company's list of terms: names given, a JSON file, or what
+// a folder's scan finds that the catalog does not know.
+func suggestCommand(arguments []string, out io.Writer) error {
+	flags := flag.NewFlagSet("suggest", flag.ContinueOnError)
+	asJSON := flags.Bool("json", false, "print the answers as JSON")
+	kind := flags.String("kind", "", "the kind of the names given: skill (the default), classification, role or industry")
+	contexts := flags.String("context", "", "words the names given were met beside, comma-separated (\"PostgreSQL,search\")")
+	extraFile := flags.String("extra", "", `a JSON file of terms: [{"name": …, "kind": …, "contexts": […]}]`)
+	scanFolder := flags.String("scan", "", "suggest what this folder's scan finds and the catalog does not know")
+	project := flags.String("project", "", "the project's code or reference the suggestions come from")
+	label := flags.String("label", "", "a label for people saying where they come from")
+
+	if err := parseInterspersed(flags, arguments); err != nil {
+		return err
+	}
+
+	if *kind == "skill" {
+		*kind = ""
+	}
+
+	if *kind != "" && !isKind(*kind) {
+		return fmt.Errorf("--kind %q: one of %s", *kind, strings.Join(api.Kinds, ", "))
+	}
+
+	var suggestions []api.Suggestion
+
+	for _, name := range flags.Args() {
+		if name = strings.TrimSpace(name); name != "" {
+			suggestions = append(suggestions, api.Suggestion{Name: name, Kind: *kind, Contexts: splitList(*contexts)})
+		}
+	}
+
+	if *extraFile != "" {
+		extra, err := suggestionFile(*extraFile)
+
+		if err != nil {
+			return err
+		}
+
+		suggestions = append(suggestions, extra...)
+	}
+
+	settings, err := signedIn()
+
+	if err != nil {
+		return err
+	}
+
+	profilement := client(settings)
+	source := api.SuggestionSource{Project: *project, Label: *label}
+
+	if *scanFolder != "" {
+		folder, err := filepath.Abs(*scanFolder)
+
+		if err != nil {
+			return err
+		}
+
+		unknown, err := unknownTerms(profilement, folder)
+
+		if err != nil {
+			return err
+		}
+
+		suggestions = append(suggestions, unknown...)
+
+		if source.Project == "" {
+			source.Project = settings.Projects[folder]
+		}
+
+		if source.Label == "" {
+			source.Label = filepath.Base(folder)
+		}
+	}
+
+	if len(suggestions) == 0 {
+		if *scanFolder != "" {
+			fmt.Fprintln(out, "The catalog knows everything the scan found: nothing to suggest.")
+
+			return nil
+		}
+
+		return errors.New("nothing to suggest: give names, --extra FILE or --scan FOLDER")
+	}
+
+	if source.Label == "" {
+		source.Label = "profilement-cli " + version
+	} else {
+		source.Label = "profilement-cli " + version + ": " + source.Label
+	}
+
+	answers, err := profilement.Suggest(suggestions, source)
+
+	if err != nil {
+		return err
+	}
+
+	if *asJSON {
+		return printJSON(out, answers)
+	}
+
+	printSuggested(out, answers)
+
+	return nil
+}
+
+// unknownTerms are the terms a folder's scan finds that the catalog does not know (not even as a field), each with
+// its package and manifest as contexts.
+func unknownTerms(profilement *api.Client, folder string) ([]api.Suggestion, error) {
+	terms, err := scan.Folder(folder)
+
+	if err != nil {
+		return nil, err
+	}
+
+	terms = withGuessedProducts(profilement, terms)
+	checked, err := checkTerms(terms)
+
+	if err != nil {
+		return nil, err
+	}
+
+	var unknown []api.Suggestion
+
+	for _, term := range checked {
+		if term.Found == nil {
+			unknown = append(unknown, api.Suggestion{Name: term.Name, Contexts: []string{term.Package, filepath.Base(term.File)}})
+		}
+	}
+
+	return unknown, nil
+}
+
+// suggestionFile reads a JSON list of suggestions.
+func suggestionFile(path string) ([]api.Suggestion, error) {
+	content, err := os.ReadFile(path)
+
+	if err != nil {
+		return nil, err
+	}
+
+	var read []api.Suggestion
+
+	if err := json.Unmarshal(content, &read); err != nil {
+		return nil, fmt.Errorf("%s is no JSON list of terms: %w", path, err)
+	}
+
+	var kept []api.Suggestion
+
+	for _, suggestion := range read {
+		if suggestion.Kind == "skill" {
+			suggestion.Kind = ""
+		}
+
+		if suggestion.Kind != "" && !isKind(suggestion.Kind) {
+			return nil, fmt.Errorf("%s: %q has the kind %q (one of %s)", path, suggestion.Name, suggestion.Kind, strings.Join(api.Kinds, ", "))
+		}
+
+		if suggestion.Name = strings.TrimSpace(suggestion.Name); suggestion.Name != "" {
+			kept = append(kept, suggestion)
+		}
+	}
+
+	return kept, nil
+}
+
+func splitList(list string) []string {
+	var parts []string
+
+	for _, part := range strings.Split(list, ",") {
+		if part = strings.TrimSpace(part); part != "" {
+			parts = append(parts, part)
+		}
+	}
+
+	return parts
+}
+
+// printSuggested says per result what became of the suggestions.
+func printSuggested(out io.Writer, answers []api.Suggested) {
+	groups := map[string][]string{}
+
+	for _, answer := range answers {
+		line := answer.Name
+
+		switch answer.Result {
+		case "suggested":
+			if answer.Count > 0 {
+				line += fmt.Sprintf(" (met %d times)", answer.Count)
+			}
+		case "known":
+			if answer.Entry != nil && !strings.EqualFold(answer.Entry.Name, answer.Name) {
+				line += " → " + answer.Entry.Name
+			}
+		case "excluded", "refused":
+			if answer.Reason != "" {
+				line += ": " + answer.Reason
+			}
+		}
+
+		groups[answer.Result] = append(groups[answer.Result], line)
+	}
+
+	for _, group := range []struct{ result, title string }{
+		{"created", "Added to the company's list of terms"},
+		{"suggested", "Listed already, met once more"},
+		{"known", "Known to the catalog, not listed"},
+		{"excluded", "Left out"},
+		{"refused", "Refused"},
+	} {
+		if lines := groups[group.result]; len(lines) > 0 {
+			fmt.Fprintf(out, "%s (%d):\n  %s\n", group.title, len(lines), strings.Join(lines, "\n  "))
+		}
+	}
+}
+
+// suggestionsCommand lists the company's list of terms and what became of them.
+func suggestionsCommand(arguments []string, out io.Writer) error {
+	flags := flag.NewFlagSet("suggestions", flag.ContinueOnError)
+	asJSON := flags.Bool("json", false, "print the list as JSON")
+
+	if err := parseInterspersed(flags, arguments); err != nil {
+		return err
+	}
+
+	settings, err := signedIn()
+
+	if err != nil {
+		return err
+	}
+
+	listed, err := client(settings).Suggestions()
+
+	if err != nil {
+		return err
+	}
+
+	if *asJSON {
+		return printJSON(out, listed)
+	}
+
+	if len(listed) == 0 {
+		fmt.Fprintln(out, "The company's list of terms is empty.")
+
+		return nil
+	}
+
+	fmt.Fprintf(out, "The company's list of terms (%d, the latest first):\n", len(listed))
+
+	for _, term := range listed {
+		line := fmt.Sprintf("  %-8s %s (%s, met %d times)", term.State, term.Name, kindLabel(term.Kind), term.Count)
+
+		switch {
+		case term.State == "accepted" && term.EntryName != "":
+			line += " → " + term.EntryName
+		case term.State == "declined" && term.Reason != "":
+			line += ": " + term.Reason
+		case term.Status != "" && term.Status != term.State:
+			line += ": " + term.Status
+		}
+
+		fmt.Fprintln(out, line)
+	}
+
+	return nil
+}
+
 func isKind(kind string) bool {
 	for _, known := range api.Kinds {
 		if known == kind {
