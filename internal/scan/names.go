@@ -112,10 +112,14 @@ var knownNames = map[string]map[string]string{
 		"org.springframework.security:*": "Spring Security", "org.apache.camel:*": "Apache Camel", "org.liquibase:*": "Liquibase",
 		"org.flywaydb:*": "Flyway", "org.testcontainers:*": "Testcontainers", "io.rest-assured:*": "REST Assured",
 		"org.seleniumhq.selenium:*": "Selenium", "org.apache.logging.log4j:*": "Log4j", "ch.qos.logback:*": "Logback",
+		"org.junit:*": "JUnit", "org.junit.platform:*": "JUnit", "io.ktor:*": "Ktor", "org.jetbrains.kotlin:*": "Kotlin",
+		"org.jetbrains.kotlinx:kotlinx-coroutines-*": "Kotlin Coroutines", "org.jetbrains.kotlinx:kotlinx-serialization-*": "kotlinx.serialization",
+		"com.zaxxer:hikaricp": "HikariCP", "org.jooq:*": "jOOQ", "com.squareup.okhttp3:*": "OkHttp", "org.jsoup:jsoup": "jsoup",
 	},
 	"gradle-plugin": {
 		"org.springframework.boot": "Spring Boot", "org.jetbrains.kotlin.jvm": "Kotlin", "com.android.application": "Android",
-		"org.jetbrains.kotlin.android": "Kotlin", "io.quarkus": "Quarkus",
+		"org.jetbrains.kotlin.android": "Kotlin", "io.quarkus": "Quarkus", "io.ktor.plugin": "Ktor",
+		"org.jetbrains.kotlin.multiplatform": "Kotlin Multiplatform", "org.jetbrains.kotlin.plugin.serialization": "kotlinx.serialization",
 	},
 	"nuget": {
 		"microsoft.aspnetcore.*": "ASP.NET Core", "microsoft.entityframeworkcore*": "Entity Framework Core", "xunit": "xUnit.net",
@@ -149,6 +153,8 @@ var addOns = map[string]bool{
 	"symfony/flex": true, "symfony/maker-bundle": true, "symfony/monolog-bundle": true, "symfony/webpack-encore-bundle": true,
 	"symfony/stimulus-bundle": true, "symfony/panther": true, "php-webdriver/webdriver": true, "facebook/webdriver": true, "cors": true,
 	"org.postgresql:postgresql": true, "com.mysql:mysql-connector-j": true, "mysql:mysql-connector-java": true,
+	// Kotlin's compiler plugin for kotlinx.serialization carries Kotlin's version, not the library's.
+	"org.jetbrains.kotlin.plugin.serialization": true,
 	// The standards' interface packages (psr/log 3 is no PSR-3 version) and Symfony's bridges to services.
 	"psr/log": true, "psr/cache": true, "psr/http-message": true, "psr/container": true, "psr/link": true,
 	"psr/event-dispatcher": true, "psr/http-server-handler": true, "psr/http-server-middleware": true,

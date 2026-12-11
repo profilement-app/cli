@@ -502,6 +502,61 @@ func TestAMavenBOMPropertiesAndTheProductsExtensionsBring(t *testing.T) {
 	}
 }
 
+func TestGradleDependenciesNamedThroughTheVersionCatalog(t *testing.T) {
+	found := byName(t, write(t, map[string]string{
+		"settings.gradle.kts": `rootProject.name = "shop"`,
+		"gradle/libs.versions.toml": `[versions]
+kotlin = "2.5.0"
+ktor = "3.6.2"
+jooq = { strictly = "3.21.10" }
+
+[libraries]
+ktor-server-netty = { module = "io.ktor:ktor-server-netty", version.ref = "ktor" }
+ktor_server_test_host = { group = "io.ktor", name = "ktor-server-test-host", version.ref = "ktor" }
+jooq = { module = "org.jooq:jooq", version.ref = "jooq" }
+jsoup = "org.jsoup:jsoup:1.24.1"
+serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version = "1.13.0" }
+unused = "com.example:unused:1.0"
+
+[bundles]
+database = ["jooq"]
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+`,
+		"server/build.gradle.kts": `plugins {
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+kotlin {
+    jvmToolchain(25)
+}
+
+dependencies {
+    implementation(libs.ktor.server.netty)
+    implementation(libs.bundles.database)
+    implementation(libs.jsoup)
+    implementation(libs.serialization.json)
+    testImplementation(libs.ktor.server.test.host)
+}`,
+	}))
+
+	expect(t, found, "Kotlin", "2.5.0", false)
+	expect(t, found, "Java", "25", false)
+	expect(t, found, "Ktor", "3.6.2", false)
+	expect(t, found, "Netty", "", false)
+	expect(t, found, "jOOQ", "3.21.10", false)
+	expect(t, found, "jsoup", "1.24.1", false)
+	// The compiler plugin carries Kotlin's version, the library its own.
+	expect(t, found, "kotlinx.serialization", "1.13.0", false)
+
+	if _, ok := found["unused"]; ok {
+		t.Error("a catalog library no build file uses was named")
+	}
+}
+
 func TestDDEVWithoutItsDatabase(t *testing.T) {
 	found := byName(t, write(t, map[string]string{
 		".ddev/config.yaml": "database:\n  type: postgres\n  version: \"16\"\nomit_containers: [db, ddev-ssh-agent]\n",

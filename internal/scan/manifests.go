@@ -216,6 +216,20 @@ var alsoNames = map[string][]string{
 	"org.springframework.boot:spring-boot-starter-amqp":         {"RabbitMQ"},
 	"org.springframework.boot:spring-boot-starter-thymeleaf":    {"Thymeleaf"},
 	"org.springframework.boot:spring-boot-starter-security":     {"Spring Security"},
+	// Ktor's server engines.
+	"io.ktor:ktor-server-netty": {"Netty"}, "io.ktor:ktor-server-jetty": {"Jetty"}, "io.ktor:ktor-server-tomcat": {"Apache Tomcat"},
+	"io.ktor:ktor-server-jetty-jakarta": {"Jetty"}, "io.ktor:ktor-server-tomcat-jakarta": {"Apache Tomcat"},
+}
+
+// withAlsoNames is a package's term followed by the products alsoNames says it brings, without versions.
+func withAlsoNames(term Term) []Term {
+	terms := []Term{term}
+
+	for _, also := range alsoNames[term.Package] {
+		terms = append(terms, Term{Name: also, Package: term.Package, File: term.File, Dev: term.Dev})
+	}
+
+	return terms
 }
 
 // publicGitHosts are where public packages are cloned from.
@@ -655,19 +669,35 @@ func mavenTerms(body, relative string, properties map[string]string) []Term {
 }
 
 var (
-	gradleDependency = regexp.MustCompile(`(?m)^\s*(\w+)\s*\(?\s*['"]([^'":]+):([^'":]+)(?::([^'"]+))?['"]`)
-	gradlePlugin     = regexp.MustCompile(`(?m)id\s*\(?\s*['"]([^'"]+)['"]\s*\)?\s*version\s*['"]([^'"]+)['"]`)
+	gradleDependency   = regexp.MustCompile(`(?m)^\s*(\w+)\s*\(?\s*['"]([^'":]+):([^'":]+)(?::([^'"]+))?['"]`)
+	gradlePlugin       = regexp.MustCompile(`(?m)id\s*\(?\s*['"]([^'"]+)['"]\s*\)?\s*version\s*['"]([^'"]+)['"]`)
+	gradleToolchain    = regexp.MustCompile(`(?:jvmToolchain\s*\(\s*|JavaLanguageVersion\.of\s*\(\s*)(\d+)`)
+	catalogUse         = regexp.MustCompile(`(?m)^\s*(\w+)\s*\(?\s*(?:(?:enforcedP|p)latform\s*\(\s*)?libs\.([\w.]+?)\s*\)`)
+	catalogPlugin      = regexp.MustCompile(`alias\s*\(\s*libs\.plugins\.([\w.]+?)\s*\)`)
+	catalogField       = regexp.MustCompile(`\b(module|group|name|id|version)\s*=\s*"([^"]+)"`)
+	catalogReference   = regexp.MustCompile(`version(?:\.ref\s*=|\s*=\s*\{\s*ref\s*=)\s*"([^"]+)"`)
+	catalogRange       = regexp.MustCompile(`version\s*=\s*\{[^}]*?(?:strictly|require|prefer)\s*=\s*"([^"]+)"`)
+	catalogRichVersion = regexp.MustCompile(`(?:strictly|require|prefer)\s*=\s*"([^"]+)"`)
 )
 
-// gradle reads build.gradle(.kts): plugins with versions and the dependencies.
+// gradle reads build.gradle(.kts): plugins with versions and the dependencies, those named through the build's
+// version catalog (gradle/libs.versions.toml) included.
 func gradle(path, relative string) []Term {
 	content := readFile(path)
 	terms := []Term{{Name: "Gradle", File: relative, Dev: true}}
 
 	if strings.HasSuffix(path, ".kts") {
 		terms = append(terms, Term{Name: "Kotlin", File: relative})
-	} else {
-		terms = append(terms, Term{Name: "Java", File: relative})
+	}
+
+	java := Term{Name: "Java", File: relative}
+
+	if match := gradleToolchain.FindStringSubmatch(content); match != nil {
+		java.Version = match[1]
+	}
+
+	if !strings.HasSuffix(path, ".kts") || java.Version != "" {
+		terms = append(terms, java)
 	}
 
 	for _, match := range gradlePlugin.FindAllStringSubmatch(content, -1) {
@@ -678,15 +708,190 @@ func gradle(path, relative string) []Term {
 	for _, match := range gradleDependency.FindAllStringSubmatch(content, -1) {
 		configuration := strings.ToLower(match[1])
 
-		if !strings.Contains(configuration, "implementation") && !strings.Contains(configuration, "api") && !strings.Contains(configuration, "compile") && !strings.Contains(configuration, "runtime") {
+		if !dependencyConfiguration(configuration) {
 			continue
 		}
 
 		coordinates := strings.ToLower(match[2] + ":" + match[3])
-		terms = append(terms, Term{Name: displayName("maven", coordinates), Package: coordinates, Version: versionOf(match[4]), File: relative, Dev: strings.HasPrefix(configuration, "test")})
+		terms = append(terms, withAlsoNames(Term{Name: displayName("maven", coordinates), Package: coordinates, Version: versionOf(match[4]), File: relative, Dev: strings.HasPrefix(configuration, "test")})...)
+	}
+
+	catalog := versionCatalog(filepath.Dir(path))
+
+	for _, match := range catalogPlugin.FindAllStringSubmatch(content, -1) {
+		if plugin, ok := catalog.plugins[strings.ToLower(match[1])]; ok {
+			terms = append(terms, Term{Name: displayName("gradle-plugin", plugin.name), Package: plugin.name, Version: versionOf(plugin.version), File: relative})
+		}
+	}
+
+	for _, match := range catalogUse.FindAllStringSubmatch(content, -1) {
+		configuration := strings.ToLower(match[1])
+
+		if !dependencyConfiguration(configuration) {
+			continue
+		}
+
+		accessor := strings.ToLower(match[2])
+		aliases := []string{accessor}
+
+		if bundle, ok := strings.CutPrefix(accessor, "bundles."); ok {
+			aliases = catalog.bundles[bundle]
+		}
+
+		for _, alias := range aliases {
+			if library, ok := catalog.libraries[alias]; ok {
+				terms = append(terms, withAlsoNames(Term{Name: displayName("maven", library.name), Package: library.name, Version: versionOf(library.version), File: relative, Dev: strings.HasPrefix(configuration, "test")})...)
+			}
+		}
 	}
 
 	return terms
+}
+
+// dependencyConfiguration tells whether a Gradle configuration (implementation, testRuntimeOnly, api …) brings a
+// dependency into the project, unlike e.g. kapt or detektPlugins.
+func dependencyConfiguration(configuration string) bool {
+	for _, word := range []string{"implementation", "api", "compile", "runtime"} {
+		if strings.Contains(configuration, word) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// catalogEntry is a library ("group:name") or a plugin (its id) of a Gradle version catalog, with its version.
+type catalogEntry struct{ name, version string }
+
+// gradleCatalog holds a version catalog's libraries, plugins and bundles by the accessor the build files use
+// ("ktor-server-core" is libs.ktor.server.core).
+type gradleCatalog struct {
+	libraries, plugins map[string]catalogEntry
+	bundles            map[string][]string
+}
+
+// versionCatalog reads gradle/libs.versions.toml of the build a build file belongs to: in the file's folder or one
+// above it, up to the folder with settings.gradle(.kts) (a multi-project build keeps one catalog in its root).
+func versionCatalog(folder string) gradleCatalog {
+	catalog := gradleCatalog{libraries: map[string]catalogEntry{}, plugins: map[string]catalogEntry{}, bundles: map[string][]string{}}
+
+	for range 5 {
+		if content := readFile(filepath.Join(folder, "gradle", "libs.versions.toml")); content != "" {
+			catalog.read(content)
+			break
+		}
+
+		if fileExists(filepath.Join(folder, "settings.gradle")) || fileExists(filepath.Join(folder, "settings.gradle.kts")) {
+			break
+		}
+
+		parent := filepath.Dir(folder)
+
+		if parent == folder {
+			break
+		}
+
+		folder = parent
+	}
+
+	return catalog
+}
+
+// read fills the catalog from a libs.versions.toml: [versions] give the versions version.ref names, [libraries] are
+// "group:name:version" or tables with module or group and name, [plugins] "id:version" or tables with id.
+func (catalog gradleCatalog) read(content string) {
+	sections := tomlSections(content)
+	versions := map[string]string{}
+
+	for _, match := range tomlKeyValue.FindAllStringSubmatch(sections["versions"], -1) {
+		value := strings.TrimSpace(match[2])
+
+		if quoted := tomlQuoted.FindStringSubmatch(value); quoted != nil && strings.HasPrefix(value, `"`) {
+			versions[match[1]] = quoted[1]
+		} else if ranged := catalogRichVersion.FindStringSubmatch(value); ranged != nil {
+			versions[match[1]] = ranged[1]
+		}
+	}
+
+	entry := func(value string, library bool) (catalogEntry, bool) {
+		value = strings.TrimSpace(value)
+
+		if strings.HasPrefix(value, `"`) {
+			parts := strings.Split(strings.Trim(value, `"`), ":")
+
+			switch {
+			case library && len(parts) >= 2:
+				found := catalogEntry{name: parts[0] + ":" + parts[1]}
+
+				if len(parts) > 2 {
+					found.version = parts[2]
+				}
+
+				return found, true
+			case !library && parts[0] != "":
+				found := catalogEntry{name: parts[0]}
+
+				if len(parts) > 1 {
+					found.version = parts[1]
+				}
+
+				return found, true
+			}
+
+			return catalogEntry{}, false
+		}
+
+		fields := map[string]string{}
+
+		for _, field := range catalogField.FindAllStringSubmatch(value, -1) {
+			fields[field[1]] = field[2]
+		}
+
+		found := catalogEntry{version: fields["version"]}
+
+		if reference := catalogReference.FindStringSubmatch(value); reference != nil {
+			found.version = versions[reference[1]]
+		} else if ranged := catalogRange.FindStringSubmatch(value); ranged != nil {
+			found.version = ranged[1]
+		}
+
+		switch {
+		case !library:
+			found.name = fields["id"]
+		case fields["module"] != "":
+			found.name = fields["module"]
+		case fields["group"] != "" && fields["name"] != "":
+			found.name = fields["group"] + ":" + fields["name"]
+		}
+
+		return found, found.name != ""
+	}
+
+	for _, match := range tomlKeyValue.FindAllStringSubmatch(sections["libraries"], -1) {
+		if found, ok := entry(match[2], true); ok {
+			found.name = strings.ToLower(found.name)
+			catalog.libraries[catalogAccessor(match[1])] = found
+		}
+	}
+
+	for _, match := range tomlKeyValue.FindAllStringSubmatch(sections["plugins"], -1) {
+		if found, ok := entry(match[2], false); ok {
+			found.name = strings.ToLower(found.name)
+			catalog.plugins[catalogAccessor(match[1])] = found
+		}
+	}
+
+	for _, match := range tomlKeyValue.FindAllStringSubmatch(sections["bundles"], -1) {
+		for _, quoted := range tomlQuoted.FindAllStringSubmatch(match[2], -1) {
+			catalog.bundles[catalogAccessor(match[1])] = append(catalog.bundles[catalogAccessor(match[1])], catalogAccessor(quoted[1]))
+		}
+	}
+}
+
+// catalogAccessor is how a build file names a catalog alias: "ktor-server-core" and "ktor_server_core" are both
+// libs.ktor.server.core.
+func catalogAccessor(alias string) string {
+	return strings.NewReplacer("-", ".", "_", ".").Replace(strings.ToLower(alias))
 }
 
 var (

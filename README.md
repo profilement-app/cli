@@ -6,7 +6,8 @@ There you check everything on a review page and apply it to a new or an existing
 
 It reads files only, no AI and no upload of code: the manifests and lock files (`composer.json`/`.lock`,
 `package.json` with `package-lock.json`, `yarn.lock` or `pnpm-lock.yaml`, `go.mod`, `requirements*.txt`,
-`pyproject.toml`, `Gemfile`/`.lock`, `pom.xml`, `build.gradle(.kts)`, `*.csproj`, `Cargo.toml`), the images of
+`pyproject.toml`, `Gemfile`/`.lock`, `pom.xml`, `build.gradle(.kts)` with Gradle's version catalog
+`gradle/libs.versions.toml`, `*.csproj`, `Cargo.toml`), the images of
 Dockerfiles and Compose files, DDEV's configuration (PHP, Node.js, web server, database, Xdebug), the configuration
 files of tools (PHPStan, ESLint, Vite, GitHub Actions, GitLab CI, a `justfile` …), the programs shell scripts,
 justfiles and Makefiles run (`docker`, `kubectl`, `rsync`, `mysqldump` …), the libraries and services

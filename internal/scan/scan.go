@@ -182,6 +182,13 @@ func inWebRoot(relative string) bool {
 	return false
 }
 
+// fileExists tells whether a path is an existing file.
+func fileExists(path string) bool {
+	info, err := os.Stat(path)
+
+	return err == nil && !info.IsDir()
+}
+
 // readFile returns a file's content, empty when it cannot be read or is larger than 5 MB.
 func readFile(path string) string {
 	info, err := os.Stat(path)
