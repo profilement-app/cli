@@ -11,7 +11,7 @@ import (
 var knownNames = map[string]map[string]string{
 	"composer": {
 		"laravel/framework": "Laravel", "symfony/symfony": "Symfony", "symfony/framework-bundle": "Symfony",
-		"livewire/livewire": "Livewire", "livewire/flux": "Flux", "phpunit/phpunit": "PHPUnit", "phpstan/phpstan": "PHPStan",
+		"livewire/livewire": "Livewire", "livewire/flux": "Flux UI", "phpunit/phpunit": "PHPUnit", "phpstan/phpstan": "PHPStan",
 		"larastan/larastan": "Larastan", "friendsofphp/php-cs-fixer": "PHP-CS-Fixer", "squizlabs/php_codesniffer": "PHP_CodeSniffer",
 		"doctrine/orm": "Doctrine", "doctrine/dbal": "Doctrine DBAL", "twig/twig": "Twig", "guzzlehttp/guzzle": "Guzzle",
 		"monolog/monolog": "Monolog", "magento/product-community-edition": "Magento", "magento/product-enterprise-edition": "Adobe Commerce",

@@ -303,8 +303,34 @@ var commonWords = map[string]bool{"checking": true, "restrict": true, "files": t
 	"enable": true, "disable": true, "auto": true, "automatic": true, "multi": true, "cms": true, "security": true}
 
 // lockedLabel is the English label a package's "extra" gives (Shopware's plugins: {"label": {"en-GB": …}}), else its
-// only or first label; empty without one.
+// only or first label, cut to its short name (shortLabel()); empty without one.
 func lockedLabel(extra json.RawMessage) string {
+	return shortLabel(fullLabel(extra))
+}
+
+// shortLabel is the name a label ends with after a description of the plugin: "Checking the language of the visitor
+// with optional redirect - LanguageDetector" is LanguageDetector. Only a description of four words or more is cut
+// off, and only for a name of up to three words: "Mollie - Payments" stays as it is.
+func shortLabel(label string) string {
+	for _, dash := range []string{" - ", " – ", " — "} {
+		at := strings.LastIndex(label, dash)
+
+		if at < 0 {
+			continue
+		}
+
+		description, name := label[:at], strings.TrimSpace(label[at+len(dash):])
+
+		if len(strings.Fields(description)) >= 4 && name != "" && len(strings.Fields(name)) <= 3 {
+			return name
+		}
+	}
+
+	return label
+}
+
+// fullLabel is the English label a package's "extra" gives, else its only or first label; empty without one.
+func fullLabel(extra json.RawMessage) string {
 	var fields struct {
 		Label json.RawMessage `json:"label"`
 	}

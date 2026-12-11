@@ -105,6 +105,23 @@ func TestComposerLeavesOutTheProjectsOwnPackagesAndNamesPluginsByTheirLabel(t *t
 	expect(t, found, "Symfony", "", false)
 }
 
+func TestALabelIsCutToTheNameAfterItsDescription(t *testing.T) {
+	cases := map[string]string{
+		"Detecting the visitor's language with a redirect - LangDetect": "LangDetect",
+		"Prices, stock and images for every channel – Channel Sync":     "Channel Sync",
+		"Mollie - Payments":                       "Mollie - Payments",
+		"A label without a dash":                  "A label without a dash",
+		"Uploads for products and orders - ":      "Uploads for products and orders - ",
+		"Media for products and orders - A B C D": "Media for products and orders - A B C D",
+	}
+
+	for label, want := range cases {
+		if got := shortLabel(label); got != want {
+			t.Errorf("%q: %q, want %q", label, got, want)
+		}
+	}
+}
+
 func TestNpmWithPackageLockAndEngines(t *testing.T) {
 	found := byName(t, write(t, map[string]string{
 		"package.json": `{"dependencies": {"react": "^18.2.0", "@angular/core": "~17.0.0"}, "devDependencies": {"vite": "^5.0.0", "@vue/compiler-sfc": "3"},
