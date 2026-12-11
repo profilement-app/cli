@@ -47,6 +47,8 @@ Usage:
                       [--scan FOLDER] [--project CODE] --extra: [{"name", "kind", "contexts"}]; --scan: what the
                       [--label TEXT] [--json]        folder's scan finds and the catalog does not know)
   profilement suggestions [--json]                   your company's list of terms and what became of them
+  profilement exclude [NAME…] [--remove] [--json]    names and packages scans leave out (your own labels; "acme/*":
+                                                     every package of acme); kept on this computer, never sent
   profilement add [FOLDER] [--name NAME]             propose a new project
   profilement update [FOLDER] [--project CODE]       propose an update of one of your projects
   profilement version
@@ -114,6 +116,8 @@ func run(arguments []string, in io.Reader, out io.Writer) error {
 		return suggestCommand(rest, out)
 	case "suggestions":
 		return suggestionsCommand(rest, out)
+	case "exclude":
+		return excludeCommand(rest, out)
 	case "add", "update":
 		return send(command, rest, ask, out)
 	}
@@ -327,7 +331,7 @@ func scanCommand(arguments []string, out io.Writer) error {
 		return nil
 	}
 
-	terms, err := projectTerms(folder, !*noPatterns)
+	terms, left, err := projectTerms(folder, !*noPatterns)
 
 	if err != nil {
 		return err
@@ -358,6 +362,7 @@ func scanCommand(arguments []string, out io.Writer) error {
 	}
 
 	printTerms(out, terms)
+	printExcluded(out, left)
 
 	if *withCatalog {
 		printChecked(out, checked)
@@ -593,25 +598,64 @@ func printDescription(out io.Writer, description describe.Description) {
 	fmt.Fprintf(out, "Description: %d characters from %s.\n", len(description.Text), strings.Join(names, ", "))
 }
 
-// projectTerms are what the folder's files name and, unless left out, the patterns its PHP code shows.
-func projectTerms(folder string, withPatterns bool) ([]scan.Term, error) {
+// projectTerms are what the folder's files name and, unless left out, the patterns its PHP code shows, without the
+// terms the exclude setting leaves out (returned second, so a scan can say so).
+func projectTerms(folder string, withPatterns bool) ([]scan.Term, []scan.Term, error) {
 	terms, err := scan.Folder(folder)
 
-	if err != nil || !withPatterns {
-		return terms, err
+	if err != nil {
+		return nil, nil, err
 	}
 
-	findings, err := patterns.Folder(folder)
+	if withPatterns {
+		findings, err := patterns.Folder(folder)
+
+		if err != nil {
+			return nil, nil, err
+		}
+
+		for _, finding := range findings {
+			terms = append(terms, scan.Term{Name: finding.Name, File: finding.Files[0], Evidence: finding.Evidence})
+		}
+	}
+
+	return withoutExcluded(terms)
+}
+
+// withoutExcluded splits terms into those to offer and those the exclude setting leaves out.
+func withoutExcluded(terms []scan.Term) ([]scan.Term, []scan.Term, error) {
+	settings, err := config.Load()
 
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	for _, finding := range findings {
-		terms = append(terms, scan.Term{Name: finding.Name, File: finding.Files[0], Evidence: finding.Evidence})
+	var kept, left []scan.Term
+
+	for _, term := range terms {
+		if settings.Excluded(term.Name, term.Package) {
+			left = append(left, term)
+		} else {
+			kept = append(kept, term)
+		}
 	}
 
-	return terms, nil
+	return kept, left, nil
+}
+
+// printExcluded names the terms the exclude setting left out.
+func printExcluded(out io.Writer, left []scan.Term) {
+	if len(left) == 0 {
+		return
+	}
+
+	var names []string
+
+	for _, term := range left {
+		names = append(names, term.Name)
+	}
+
+	fmt.Fprintf(out, "Left out by your exclude setting: %s\n", strings.Join(names, ", "))
 }
 
 func printTerms(out io.Writer, terms []scan.Term) {
@@ -726,7 +770,7 @@ func send(command string, arguments []string, ask *prompt.Prompter, out io.Write
 		}
 	}
 
-	terms, err := projectTerms(folder, !*noPatterns)
+	terms, left, err := projectTerms(folder, !*noPatterns)
 
 	if err != nil {
 		return err
@@ -735,6 +779,7 @@ func send(command string, arguments []string, ask *prompt.Prompter, out io.Write
 	terms = withGuessedProducts(profilement, terms)
 	fmt.Fprintln(out)
 	printTerms(out, terms)
+	printExcluded(out, left)
 
 	for _, term := range terms {
 		proposal.Terms = append(proposal.Terms, api.Term(term))

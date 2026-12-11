@@ -793,6 +793,70 @@ func TestLookupSaysWhatTheCatalogKnows(t *testing.T) {
 	}
 }
 
+func TestExcludedNamesAndPackagesAreLeftOutOfScansAndSendingAndSaidSo(t *testing.T) {
+	path := isolated(t)
+	fake := newProfilement(t)
+	signedInTo(t, fake)
+	folder := project(t)
+
+	if err := os.WriteFile(filepath.Join(folder, "composer.json"), []byte(`{"require": {"php": "^8.3", "laravel/framework": "^13.0", "acme/base": "^1.5", "acme/tools": "^2.0"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if out, err := execute("", "exclude"); err != nil || !strings.Contains(out, "Nothing is excluded") {
+		t.Errorf("empty list: %q, %v", out, err)
+	}
+
+	if out, err := execute("", "exclude", "acme/*", "ACME/*", "PHP"); err != nil || !strings.Contains(out, "acme/*\n  PHP") || strings.Count(out, "acme") != 1 {
+		t.Errorf("exclude: %q, %v", out, err)
+	}
+
+	content, _ := os.ReadFile(path)
+
+	if !strings.Contains(string(content), `"exclude"`) {
+		t.Errorf("the list was not kept: %s", content)
+	}
+
+	out, err := execute("", "scan", folder)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	offered, left, _ := strings.Cut(out, "Left out by your exclude setting:")
+	left, _, _ = strings.Cut(left, "\n")
+
+	if strings.Contains(strings.ToLower(offered), "acme") || strings.Contains(strings.ToLower(offered), "tools") || strings.Contains(offered, "PHP") || !strings.Contains(offered, "Laravel 13.0") {
+		t.Errorf("scan: %q", out)
+	}
+
+	if len(strings.Split(left, ",")) != 3 || !strings.Contains(left, "PHP") {
+		t.Errorf("the scan did not say what it left out: %q", out)
+	}
+
+	if _, err := execute("", "add", folder, "--name", "Shop", "--no-git", "--no-description", "--yes"); err != nil || len(fake.proposals) != 1 {
+		t.Fatal(err)
+	}
+
+	for _, term := range fake.proposals[0].Terms {
+		if term.Name == "PHP" || strings.HasPrefix(term.Package, "acme/") {
+			t.Errorf("an excluded term was sent: %+v", term)
+		}
+	}
+
+	if out, err := execute("", "exclude", "--remove", "php"); err != nil || strings.Contains(out, "PHP") {
+		t.Errorf("remove: %q, %v", out, err)
+	}
+
+	if _, err := execute("", "exclude", "--remove", "nothing-like-it"); err == nil {
+		t.Error("removing an entry not on the list was accepted")
+	}
+
+	if _, err := execute("", "exclude", "*"); err == nil {
+		t.Error("an entry leaving out everything was accepted")
+	}
+}
+
 func TestScanWithTheCatalog(t *testing.T) {
 	isolated(t)
 	fake := newProfilement(t)

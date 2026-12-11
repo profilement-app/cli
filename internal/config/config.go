@@ -21,6 +21,33 @@ type Config struct {
 	Token  string `json:"token"`
 	// Projects maps a folder's absolute path to the code of the Profilement project it was sent to.
 	Projects map[string]string `json:"projects,omitempty"`
+	// Exclude are the names and packages a scan never offers: one's own labels and libraries that say nothing about a
+	// project ("acme", "acme/*"). Kept on this computer only.
+	Exclude []string `json:"exclude,omitempty"`
+}
+
+// Excluded tells whether a term's name or package is on the exclude list: equal to an entry (case ignored), or
+// starting with an entry's text before a closing "*" ("acme/*" leaves out every package of the vendor acme).
+func (config *Config) Excluded(name, pkg string) bool {
+	for _, entry := range config.Exclude {
+		entry = strings.ToLower(strings.TrimSpace(entry))
+
+		for _, value := range []string{strings.ToLower(name), strings.ToLower(pkg)} {
+			if value == "" || entry == "" {
+				continue
+			}
+
+			if prefix, ok := strings.CutSuffix(entry, "*"); ok && prefix != "" && strings.HasPrefix(value, prefix) {
+				return true
+			}
+
+			if value == entry {
+				return true
+			}
+		}
+	}
+
+	return false
 }
 
 // Path is the configuration file: $PROFILEMENT_CONFIG, else <user config dir>/profilement/config.json.

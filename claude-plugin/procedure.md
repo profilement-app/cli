@@ -31,7 +31,10 @@ product ("Mollie Payments" and Mollie). Read it; do not repeat these terms later
 yet, run it without.) In PHP projects it also lists the design and
 architecture patterns the code builds, each with its `evidence` (how many classes, some files). Check a few of those
 files: when a pattern does not hold (a folder named "Aggregate" that only sums up data), tell the user, who unticks it
-on the review page; do not add patterns the scan already found.
+on the review page; do not add patterns the scan already found. Terms the user's exclude setting leaves out are not
+listed (the plain `scan` names them): do not add them back. When the user says a term is only a label of their own or
+says nothing about any project, offer `profilement exclude <name or vendor/*>` so later scans leave it out, and never
+suggest it for the catalog.
 
 ## 3. What the files do not name
 

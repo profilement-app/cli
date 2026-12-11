@@ -77,6 +77,10 @@ against `SHA256SUMS`, and put `profilement` on your `PATH`.
    `profilement suggestions` lists the company's terms and what became of them (open, accepted with the entry it
    became, declined with the reason).
 
+   Names and packages that say nothing about a project, such as a label of your own, can be left out of every scan:
+   `profilement exclude NAME…` (case ignored; `acme/*` for every package of the vendor acme), `--remove NAME…` to
+   take them off, no names to list them. The list stays in your settings on this computer; `scan` says what it left out.
+
    `add` and `update` list your own commits (by `git config user.email`, on every branch, without merges) grouped
    into topics — a ticket like `SHOP-123`, an issue `#42`, a conventional commit's scope `feat(checkout): …`, else
    each commit's subject — and ask which become tasks. Topics with a ticket or scope are suggested (marked `*`).

@@ -365,6 +365,10 @@ func unknownTerms(profilement *api.Client, folder string) ([]api.Suggestion, err
 		return nil, err
 	}
 
+	if terms, _, err = withoutExcluded(terms); err != nil {
+		return nil, err
+	}
+
 	terms = withGuessedProducts(profilement, terms)
 	checked, err := checkTerms(terms)
 
