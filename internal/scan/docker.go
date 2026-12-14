@@ -20,7 +20,7 @@ var images = map[string]string{
 	"quay.io/keycloak/keycloak": "Keycloak", "grafana/grafana": "Grafana", "prom/prometheus": "Prometheus",
 	"jenkins/jenkins": "Jenkins", "sonarqube": "SonarQube", "selenium/standalone-chrome": "Selenium", "wordpress": "WordPress",
 	"drupal": "Drupal", "nextcloud": "Nextcloud", "alpine": "Alpine Linux", "ubuntu": "Ubuntu", "debian": "Debian",
-	"composer": "Composer", "cosyses/ubuntu": "Ubuntu", "mcr.microsoft.com/mssql/server": "Microsoft SQL Server",
+	"composer": "PHP Composer", "cosyses/ubuntu": "Ubuntu", "mcr.microsoft.com/mssql/server": "Microsoft SQL Server",
 	"gvenzl/oracle-xe": "Oracle Database", "clickhouse/clickhouse-server": "ClickHouse", "influxdb": "InfluxDB",
 	"neo4j": "Neo4j", "cassandra": "Apache Cassandra", "couchdb": "CouchDB", "localstack/localstack": "LocalStack",
 }

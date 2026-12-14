@@ -128,7 +128,8 @@ func composer(path, relative string) []Term {
 
 	add(manifest.Require, false)
 	add(manifest.RequireDev, true)
-	terms = append(terms, Term{Name: "Composer", File: relative, Dev: true})
+	// "PHP Composer": the catalog takes a bare "Composer" only beside PHP words, and a lookup sends none.
+	terms = append(terms, Term{Name: "PHP Composer", File: relative, Dev: true})
 
 	if !hasLock {
 		return terms

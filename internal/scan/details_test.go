@@ -25,13 +25,13 @@ func TestATermCarriesTheLineNamingItItsEcosystemAndHowItWasFound(t *testing.T) {
 	}
 
 	for name, want := range map[string]Term{
-		"quuxware": {Quote: `"acme/quuxware": "^1.0"`, Ecosystem: "composer", FoundBy: "dependency"},
-		"Composer": {Ecosystem: "composer", FoundBy: "manifest"},
-		"Anodosys": {Quote: `"extensions": {"web":"^1.0"}`, FoundBy: "config-file"},
-		"MySQL":    {Quote: `"require": ["{{{web}}}/database/mysql/8.4.json"],`, FoundBy: "config-file"},
-		"rsync":    {Quote: "rsync -a build/ server:/srv/", FoundBy: "command"},
-		"PHP":      {Quote: `"php": "^8.4",`, Ecosystem: "composer", FoundBy: "manifest"},
-		"Ubuntu":   {Quote: `"shop": {"imageName": "cosyses/ubuntu", "imageTag": "26.04"},`, FoundBy: "config-file"},
+		"quuxware":     {Quote: `"acme/quuxware": "^1.0"`, Ecosystem: "composer", FoundBy: "dependency"},
+		"PHP Composer": {Ecosystem: "composer", FoundBy: "manifest"},
+		"Anodosys":     {Quote: `"extensions": {"web":"^1.0"}`, FoundBy: "config-file"},
+		"MySQL":        {Quote: `"require": ["{{{web}}}/database/mysql/8.4.json"],`, FoundBy: "config-file"},
+		"rsync":        {Quote: "rsync -a build/ server:/srv/", FoundBy: "command"},
+		"PHP":          {Quote: `"php": "^8.4",`, Ecosystem: "composer", FoundBy: "manifest"},
+		"Ubuntu":       {Quote: `"shop": {"imageName": "cosyses/ubuntu", "imageTag": "26.04"},`, FoundBy: "config-file"},
 	} {
 		term, ok := found[name]
 

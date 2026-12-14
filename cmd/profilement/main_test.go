@@ -143,8 +143,8 @@ func newProfilement(t *testing.T) *profilement {
 					answer.Found = &api.Found{Kind: "skill", Level: "skill", Code: "laravel", Name: "Laravel", Place: []string{"IT", "Software Development", "PHP"}, By: "name"}
 				case "php":
 					answer.Found = &api.Found{Kind: "skill", Level: "skill", Code: "php", Name: "PHP", By: "name"}
-				case "composer":
-					answer.Found = &api.Found{Kind: "skill", Level: "specification", Code: "composer", Name: "PHP", Parts: []api.FoundPart{{Level: "specification", Code: "composer", Name: "Composer"}}}
+				case "php composer":
+					answer.Found = &api.Found{Kind: "skill", Level: "skill", Code: "composer", Name: "Composer (PHP)", By: "name"}
 				case "fancy":
 					answer.Found = &api.Found{Kind: "skill", Level: "skill", Code: "fancy", Name: "Fancy", By: "name"}
 				case "fancypayments":
@@ -827,7 +827,7 @@ func TestExcludedNamesAndPackagesAreLeftOutOfScansAndSendingAndSaidSo(t *testing
 	offered, left, _ := strings.Cut(out, "Left out by your exclude setting:")
 	left, _, _ = strings.Cut(left, "\n")
 
-	if strings.Contains(strings.ToLower(offered), "acme") || strings.Contains(strings.ToLower(offered), "tools") || strings.Contains(offered, "PHP") || !strings.Contains(offered, "Laravel 13.0") {
+	if strings.Contains(strings.ToLower(offered), "acme") || strings.Contains(strings.ToLower(offered), "tools") || strings.Contains(strings.ReplaceAll(offered, "PHP Composer", ""), "PHP") || !strings.Contains(offered, "Laravel 13.0") {
 		t.Errorf("scan: %q", out)
 	}
 
@@ -870,7 +870,7 @@ func TestScanWithTheCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !strings.Contains(out, "The catalog knows 3 of these 3.") || !strings.Contains(out, "Under another name or as a part of a skill:\n  Composer → PHP › Composer") {
+	if !strings.Contains(out, "The catalog knows 3 of these 3.") || !strings.Contains(out, "Under another name or as a part of a skill:\n  PHP Composer → Composer (PHP)") {
 		t.Errorf("scan --catalog: %q", out)
 	}
 
@@ -994,7 +994,7 @@ func TestSuggestFromAScanSendsWhatTheCatalogDoesNotKnow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// PHP is known to the catalog (the fake's lookup), Composer as PHP's part; only quuxware is suggested.
+	// PHP and PHP Composer are known to the catalog (the fake's lookup); only quuxware is suggested.
 	if len(fake.suggestions) != 1 || fake.suggestions[0].Name != "quuxware" ||
 		strings.Join(fake.suggestions[0].Contexts, "|") != "acme/quuxware|composer.json" || fake.sources[0].Label != "profilement-cli dev: "+filepath.Base(folder) {
 		t.Errorf("sent: %+v from %+v", fake.suggestions, fake.sources)

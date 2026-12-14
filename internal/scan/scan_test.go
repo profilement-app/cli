@@ -70,7 +70,7 @@ func TestComposerWithItsLockedVersions(t *testing.T) {
 	expect(t, found, "Laravel", "13.35.1", false)
 	expect(t, found, "Guzzle", "7.8", false)
 	expect(t, found, "PHPUnit", "11.5.2", true)
-	expect(t, found, "Composer", "", true)
+	expect(t, found, "PHP Composer", "", true)
 
 	if _, ok := found["ext-json"]; ok {
 		t.Error("a PHP extension is no term of its own")
