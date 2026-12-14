@@ -84,6 +84,8 @@ func newProfilement(t *testing.T) *profilement {
 				{"kind": "skill", "level": "group", "code": "php", "parent": "development", "name": "PHP"},
 				{"kind": "skill", "level": "skill", "code": "php", "parent": "programming_languages", "name": "PHP", "versions": ["8.3", {"name": "2", "synonyms": ["PHP/FI 2"]}]},
 				{"kind": "skill", "level": "skill", "code": "laravel", "parent": "php", "name": "Laravel", "synonyms": ["Laravel Framework"], "own": true},
+				{"kind": "skill", "level": "skill", "code": "concurrently", "parent": "development", "name": "concurrently (npm package)",
+					"context_synonyms": [{"name": "concurrently", "contexts": ["npm", "Node.js", "package.json"]}]},
 				{"kind": "industry", "level": "sector", "code": "trade", "name": "Trade"},
 				{"kind": "industry", "level": "industry", "code": "retail", "parent": "trade", "name": "Retail", "translations": {"de": "Einzelhandel"}}]}`))
 		case "/api/v1/catalog/suggestions":
@@ -693,8 +695,8 @@ func TestTheCatalogIsKeptAndSearched(t *testing.T) {
 
 	out, err := execute("", "catalog")
 
-	if err != nil || !strings.Contains(out, "The catalog of acme: 7 entries, 1 of them the company's own.") ||
-		!strings.Contains(out, "2 skills with 0 specifications") || !strings.Contains(out, "1 industries") {
+	if err != nil || !strings.Contains(out, "The catalog of acme: 8 entries, 1 of them the company's own.") ||
+		!strings.Contains(out, "3 skills with 0 specifications") || !strings.Contains(out, "1 industries") {
 		t.Fatalf("catalog: %q, %v", out, err)
 	}
 
@@ -1006,6 +1008,50 @@ func TestSuggestFromAScanSendsWhatTheCatalogDoesNotKnow(t *testing.T) {
 
 	if got := fake.suggestions[0]; !reflect.DeepEqual(got, want) {
 		t.Errorf("sent %+v, want %+v", got, want)
+	}
+}
+
+func TestANameTheCatalogTakesOnlyInAContextIsKnownWhenTheScanFoundItThere(t *testing.T) {
+	isolated(t)
+	fake := newProfilement(t)
+	signedInTo(t, fake)
+	npm, pip := t.TempDir(), t.TempDir()
+
+	if err := os.WriteFile(filepath.Join(npm, "package.json"), []byte(`{"devDependencies": {"concurrently": "^9.0"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// A Python package of that name is not the npm package.
+	if err := os.WriteFile(filepath.Join(pip, "requirements.txt"), []byte("concurrently==0.1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := execute("", "scan", npm, "--catalog")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(out, "concurrently → concurrently (npm package)") {
+		t.Errorf("scan --catalog: %q", out)
+	}
+
+	for _, folder := range []string{npm, pip} {
+		if _, err := execute("", "suggest", "--scan", folder); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var suggested []string
+
+	for _, suggestion := range fake.suggestions {
+		if suggestion.Name == "concurrently" {
+			suggested = append(suggested, suggestion.Ecosystem)
+		}
+	}
+
+	if strings.Join(suggested, ",") != "pip" {
+		t.Errorf("suggested as concurrently: %v (only the Python package is unknown)", suggested)
 	}
 }
 

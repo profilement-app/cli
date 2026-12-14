@@ -673,13 +673,15 @@ func checkTerms(terms []scan.Term) ([]checkedTerm, error) {
 		asked = append(asked, api.Term(term))
 	}
 
-	answers, err := client(settings).Lookup(asked)
+	profilement := client(settings)
+	answers, err := profilement.Lookup(asked)
 
 	if err != nil {
 		return nil, err
 	}
 
 	checked := make([]checkedTerm, 0, len(terms))
+	unknown := false
 
 	for index, term := range terms {
 		var found *api.Found
@@ -688,10 +690,73 @@ func checkTerms(terms []scan.Term) ([]checkedTerm, error) {
 			found = answers[index].Found
 		}
 
+		unknown = unknown || found == nil
 		checked = append(checked, checkedTerm{Term: term, Found: found})
 	}
 
+	// Without the catalog, context-bound names stay unknown, as the lookup answered.
+	if unknown {
+		if catalog, _, err := currentCatalog(profilement, settings, false); err == nil {
+			byContext(catalog, checked)
+		}
+	}
+
 	return checked, nil
+}
+
+// ecosystemWords are the words a package's ecosystem stands beside: its language and runtime.
+var ecosystemWords = map[string][]string{
+	"composer": {"PHP"}, "npm": {"Node.js", "JavaScript"}, "pip": {"Python"}, "cargo": {"Rust"}, "go": {"Go"},
+	"maven": {"Java"}, "gradle": {"Java", "Kotlin"}, "nuget": {".NET", "C#"}, "rubygems": {"Ruby"},
+}
+
+// byContext finds the entries of terms the lookup doesn't know whose name the catalog takes only beside certain words
+// ("concurrently" beside npm or package.json, as the English word means something else). The lookup takes no
+// context, but the scan knows the term's: its ecosystem, the ecosystem's language, its manifest and its package.
+func byContext(catalog *api.Catalog, checked []checkedTerm) {
+	type bound struct {
+		entry    api.CatalogEntry
+		contexts []string
+	}
+
+	byName := map[string][]bound{}
+
+	for _, entry := range catalog.Entries {
+		for _, synonym := range entry.ContextSynonyms {
+			name := strings.ToLower(strings.TrimSpace(synonym.Name))
+			byName[name] = append(byName[name], bound{entry, synonym.Contexts})
+		}
+	}
+
+	for index := range checked {
+		term := &checked[index]
+
+		if term.Found != nil {
+			continue
+		}
+
+		words := map[string]bool{}
+
+		for _, word := range append([]string{term.Ecosystem, filepath.Base(term.File), term.Package}, ecosystemWords[term.Ecosystem]...) {
+			words[strings.ToLower(strings.TrimSpace(word))] = true
+		}
+
+		delete(words, "")
+		delete(words, ".")
+
+	candidates:
+		for _, candidate := range byName[strings.ToLower(strings.TrimSpace(term.Name))] {
+			for _, context := range candidate.contexts {
+				if words[strings.ToLower(strings.TrimSpace(context))] && !candidate.entry.Hidden {
+					entry := candidate.entry
+					term.Found = &api.Found{Kind: entry.Kind, Level: entry.Level, Code: entry.Code, Name: entry.Name,
+						Place: catalog.PlaceOf(entry), By: "context", Own: entry.Own}
+
+					break candidates
+				}
+			}
+		}
+	}
 }
 
 // printChecked says how many of the scanned terms the catalog knows, and names the others and those it knows by
