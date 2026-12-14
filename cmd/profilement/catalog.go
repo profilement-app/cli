@@ -357,7 +357,8 @@ func suggestCommand(arguments []string, out io.Writer) error {
 }
 
 // unknownTerms are the terms a folder's scan finds that the catalog does not know (not even as a field), each with
-// its package and manifest as contexts.
+// its package and manifest as contexts and the scan's details (the line naming it, file, homepage, description,
+// version, ecosystem, how it was found).
 func unknownTerms(profilement *api.Client, folder string) ([]api.Suggestion, error) {
 	terms, err := scan.Folder(folder)
 
@@ -380,7 +381,11 @@ func unknownTerms(profilement *api.Client, folder string) ([]api.Suggestion, err
 
 	for _, term := range checked {
 		if term.Found == nil {
-			unknown = append(unknown, api.Suggestion{Name: term.Name, Contexts: []string{term.Package, filepath.Base(term.File)}})
+			unknown = append(unknown, api.Suggestion{
+				Name: term.Name, Contexts: []string{term.Package, filepath.Base(term.File)}, Quote: term.Quote,
+				File: term.File, URL: term.URL, Description: term.Description, Package: term.Package,
+				Version: term.Version, Dev: term.Dev, Ecosystem: term.Ecosystem, FoundBy: term.FoundBy,
+			})
 		}
 	}
 

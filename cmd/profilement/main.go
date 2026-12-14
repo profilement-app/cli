@@ -45,7 +45,9 @@ Usage:
   profilement suggest [NAME…] [--kind KIND]          offer terms the catalog lacks for your company's list of terms
                       [--context WORDS] [--extra FILE] (--context: words they were met beside, comma-separated;
                       [--scan FOLDER] [--project CODE] --extra: [{"name", "kind", "contexts"}]; --scan: what the
-                      [--label TEXT] [--json]        folder's scan finds and the catalog does not know)
+                      [--label TEXT] [--json]        folder's scan finds and the catalog does not know, each with the
+                                                     line naming it, file, package, version, ecosystem, how it was
+                                                     found, description and homepage)
   profilement suggestions [--json]                   your company's list of terms and what became of them
   profilement exclude [NAME…] [--remove] [--json]    names and packages scans leave out (your own labels; "acme/*":
                                                      every package of acme); kept on this computer, never sent

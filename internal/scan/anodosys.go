@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"bytes"
 	"encoding/json"
 	"path"
 	"regexp"
@@ -37,7 +38,7 @@ func anodosys(file, relative string) []Term {
 		return nil
 	}
 
-	terms := []Term{{Name: "Anodosys", File: relative, Dev: true}}
+	terms := []Term{{Name: "Anodosys", File: relative, Dev: true, Quote: anodosysQuote(config)}}
 
 	for _, entry := range required {
 		match := anodosysRequire.FindStringSubmatch(entry)
@@ -73,4 +74,17 @@ func anodosys(file, relative string) []Term {
 	}
 
 	return terms
+}
+
+// anodosysQuote is what makes the file Anodosys's, on one line: its "extensions", else its "require".
+func anodosysQuote(config map[string]json.RawMessage) string {
+	for _, key := range []string{"extensions", "require"} {
+		var compact bytes.Buffer
+
+		if raw, ok := config[key]; ok && json.Compact(&compact, raw) == nil {
+			return `"` + key + `": ` + compact.String()
+		}
+	}
+
+	return ""
 }

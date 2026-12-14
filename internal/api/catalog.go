@@ -172,6 +172,63 @@ type Suggestion struct {
 	Kind string `json:"kind,omitempty"`
 	// Contexts are words it was met beside (its product, package, ecosystem): at most 20, each up to 120 characters.
 	Contexts []string `json:"contexts,omitempty"`
+	// Quote is the line naming it (a manifest line, a code pattern's evidence): at most 500 characters.
+	Quote string `json:"quote,omitempty"`
+	// File is where it was found, relative to the project's folder, or a glob ("*.sh"): at most 255.
+	File string `json:"file,omitempty"`
+	// URL is its homepage or repository: at most 500.
+	URL string `json:"url,omitempty"`
+	// Description is its package's own description: at most 1000.
+	Description string `json:"description,omitempty"`
+	// Package (at most 255) and Version (at most 64) are what it was found by.
+	Package string `json:"package,omitempty"`
+	Version string `json:"version,omitempty"`
+	// Dev is true when only development needs it.
+	Dev bool `json:"dev,omitempty"`
+	// Ecosystem (composer, npm …) and FoundBy (dependency, config-file …): at most 32 each.
+	Ecosystem string `json:"ecosystem,omitempty"`
+	FoundBy   string `json:"found_by,omitempty"`
+}
+
+// fitted keeps a suggestion's details within the API's limits, which answers 422 for the whole request otherwise; a
+// value too long is cut, and a version, ecosystem or way found too long (no such thing is that long) left out.
+func (suggestion Suggestion) fitted() Suggestion {
+	suggestion.Contexts = fitContexts(suggestion.Contexts)
+	suggestion.Quote = cut(suggestion.Quote, 500)
+	suggestion.File = cut(suggestion.File, 255)
+	suggestion.Description = cut(suggestion.Description, 1000)
+	suggestion.Package = cut(suggestion.Package, 255)
+
+	// A URL cut in the middle leads elsewhere.
+	if len([]rune(suggestion.URL)) > 500 {
+		suggestion.URL = ""
+	}
+
+	suggestion.Version = whole(suggestion.Version, 64)
+	suggestion.Ecosystem = whole(suggestion.Ecosystem, 32)
+	suggestion.FoundBy = whole(suggestion.FoundBy, 32)
+
+	return suggestion
+}
+
+// whole is a trimmed value if it has at most limit characters, else empty: a cut version names another one.
+func whole(value string, limit int) string {
+	if value = strings.TrimSpace(value); len([]rune(value)) > limit {
+		return ""
+	}
+
+	return value
+}
+
+// cut is a text trimmed and cut to at most limit characters, ending in "…" when cut.
+func cut(text string, limit int) string {
+	text = strings.TrimSpace(text)
+
+	if runes := []rune(text); len(runes) > limit {
+		return strings.TrimSpace(string(runes[:limit-1])) + "…"
+	}
+
+	return text
 }
 
 // SuggestionSource says where suggestions come from: a project's code or reference and a label for people.
@@ -219,7 +276,7 @@ func (client *Client) Suggest(suggestions []Suggestion, source SuggestionSource)
 	var all []Suggested
 
 	for index := range suggestions {
-		suggestions[index].Contexts = fitContexts(suggestions[index].Contexts)
+		suggestions[index] = suggestions[index].fitted()
 	}
 
 	for start := 0; start < len(suggestions); start += maxLookup {

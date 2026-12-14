@@ -75,6 +75,13 @@ type Term struct {
 	Evidence string `json:"evidence,omitempty"`
 	// Guesses are the scan's guesses at a plugin's product (scan.Term); never sent.
 	Guesses []string `json:"-"`
+	// Quote, URL, Description, Ecosystem and FoundBy are the scan's details of a term (scan.Term); a proposal
+	// doesn't send them, only a suggestion does (Suggestion).
+	Quote       string `json:"-"`
+	URL         string `json:"-"`
+	Description string `json:"-"`
+	Ecosystem   string `json:"-"`
+	FoundBy     string `json:"-"`
 }
 
 // Kinds are the kinds a term may have besides a skill's (empty).

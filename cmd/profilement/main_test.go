@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -979,7 +980,13 @@ func TestSuggestFromAScanSendsWhatTheCatalogDoesNotKnow(t *testing.T) {
 	signedInTo(t, fake)
 	folder := t.TempDir()
 
-	if err := os.WriteFile(filepath.Join(folder, "composer.json"), []byte(`{"require": {"php": "^8.3", "acme/quuxware": "^1.0"}}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(folder, "composer.json"), []byte("{\"require-dev\": {\n  \"php\": \"^8.3\",\n  \"acme/quuxware\": \"^1.0\"\n}}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	lock := `{"packages-dev": [{"name": "acme/quuxware", "version": "1.2.3", "description": "Quuxes.", "homepage": "https://quux.example.com"}]}`
+
+	if err := os.WriteFile(filepath.Join(folder, "composer.lock"), []byte(lock), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -991,6 +998,39 @@ func TestSuggestFromAScanSendsWhatTheCatalogDoesNotKnow(t *testing.T) {
 	if len(fake.suggestions) != 1 || fake.suggestions[0].Name != "quuxware" ||
 		strings.Join(fake.suggestions[0].Contexts, "|") != "acme/quuxware|composer.json" || fake.sources[0].Label != "profilement-cli dev: "+filepath.Base(folder) {
 		t.Errorf("sent: %+v from %+v", fake.suggestions, fake.sources)
+	}
+
+	want := api.Suggestion{Name: "quuxware", Contexts: fake.suggestions[0].Contexts, Quote: `"acme/quuxware": "^1.0"`,
+		File: "composer.json", URL: "https://quux.example.com", Description: "Quuxes.", Package: "acme/quuxware",
+		Version: "1.2.3", Dev: true, Ecosystem: "composer", FoundBy: "dependency"}
+
+	if got := fake.suggestions[0]; !reflect.DeepEqual(got, want) {
+		t.Errorf("sent %+v, want %+v", got, want)
+	}
+}
+
+func TestATermsDetailsAreCutToTheAPIsLimitsOrLeftOut(t *testing.T) {
+	isolated(t)
+	fake := newProfilement(t)
+	signedInTo(t, fake)
+	extra := filepath.Join(t.TempDir(), "suggest.json")
+	encoded, _ := json.Marshal([]api.Suggestion{{Name: "Quux", Quote: strings.Repeat("q", 600), File: strings.Repeat("f", 300),
+		URL: "https://example.com/" + strings.Repeat("u", 500), Description: strings.Repeat("d", 1200),
+		Package: strings.Repeat("p", 300), Version: strings.Repeat("1", 70), Ecosystem: "composer", FoundBy: strings.Repeat("b", 40)}})
+
+	if err := os.WriteFile(extra, encoded, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := execute("", "suggest", "--extra", extra); err != nil {
+		t.Fatal(err)
+	}
+
+	sent := fake.suggestions[0]
+
+	if len([]rune(sent.Quote)) != 500 || len([]rune(sent.File)) != 255 || len([]rune(sent.Description)) != 1000 ||
+		len([]rune(sent.Package)) != 255 || sent.URL != "" || sent.Version != "" || sent.FoundBy != "" || sent.Ecosystem != "composer" {
+		t.Errorf("sent: %+v", sent)
 	}
 }
 

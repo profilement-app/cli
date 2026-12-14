@@ -30,6 +30,19 @@ type Term struct {
 	// Guesses are names of the product a plugin, named by its label ("Mollie Payments"), may connect to ("Mollie",
 	// "molliepayments"); the catalog decides which one is a product (the command's withGuessedProducts). Not sent.
 	Guesses []string `json:"-"`
+	// Quote is the line of the file naming the term (a manifest's dependency line), empty when none does or it looks
+	// secret. Like the following fields, it is sent only with a suggestion for the company's list of terms.
+	Quote string `json:"quote,omitempty"`
+	// URL is the package's homepage or repository, when its lock file or installed manifest gives one.
+	URL string `json:"url,omitempty"`
+	// Description is the package's own one-line description, when its lock file or installed manifest gives one.
+	Description string `json:"description,omitempty"`
+	// Ecosystem is the package system the file belongs to: composer, npm, pip, cargo, go, maven, gradle, nuget,
+	// rubygems or docker-image; empty for other files.
+	Ecosystem string `json:"ecosystem,omitempty"`
+	// FoundBy says how it was found: dependency, manifest, import, config-file, file-type, command, cdn,
+	// container-image or code-pattern.
+	FoundBy string `json:"found_by,omitempty"`
 }
 
 // skippedDirs are never searched: dependencies, build output, caches.
@@ -83,7 +96,7 @@ func Folder(root string) ([]Term, error) {
 			}
 
 			// A tool's folder counts also when it is not searched (.git).
-			found = append(found, byFolder(root, relative, entry.Name())...)
+			found = append(found, annotated(root, byFolder(root, relative, entry.Name()))...)
 
 			if skippedDirs[entry.Name()] || depth >= maxDepth || (entry.Name() == "bin" && dotNetOutput(path)) {
 				return filepath.SkipDir
@@ -93,7 +106,7 @@ func Folder(root string) ([]Term, error) {
 		}
 
 		extensions[languageKey(entry.Name())]++
-		found = append(found, byFile(root, relative, entry.Name())...)
+		found = append(found, annotated(root, byFile(root, relative, entry.Name()))...)
 
 		return nil
 	})
@@ -102,7 +115,7 @@ func Folder(root string) ([]Term, error) {
 		return nil, err
 	}
 
-	found = append(found, languages(extensions)...)
+	found = append(found, annotated(root, languages(extensions))...)
 
 	return merge(found), nil
 }
@@ -124,9 +137,9 @@ func byFile(root, relative, name string) []Term {
 
 	switch {
 	case name == "composer.json":
-		return composer(path, relative)
+		return withDetails(composer(path, relative), composerDetails(path))
 	case name == "package.json":
-		return npm(path, relative)
+		return withDetails(npm(path, relative), npmDetails(path))
 	case name == "go.mod":
 		return goModules(path, relative)
 	case name == "requirements.txt" || (strings.HasPrefix(lower, "requirements") && strings.HasSuffix(lower, ".txt")):
@@ -217,8 +230,9 @@ func merge(terms []Term) []Term {
 	for _, term := range terms {
 		term.Name = strings.TrimSpace(term.Name)
 
+		// An add-on's version, description and homepage are its own, not the product's.
 		if versionless(term.Package) {
-			term.Version = ""
+			term.Version, term.Description, term.URL = "", "", ""
 		}
 
 		if term.Name == "" {
@@ -242,6 +256,12 @@ func merge(terms []Term) []Term {
 
 		if kept.Package == "" {
 			kept.Package = term.Package
+		}
+
+		// What a package says about itself fits whichever file named it; the quote and how it was found stay the
+		// first file's.
+		if kept.Description == "" && kept.URL == "" {
+			kept.Description, kept.URL = term.Description, term.URL
 		}
 
 		kept.Dev = kept.Dev && term.Dev

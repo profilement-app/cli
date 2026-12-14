@@ -73,7 +73,11 @@ against `SHA256SUMS`, and put `profilement` on your `PATH`.
    What the catalog lacks can be put on your company's list of terms, where it is reviewed and placed later:
    `profilement suggest NAME… [--kind KIND] [--context WORDS]` (words the names were met beside, comma-separated),
    `--extra FILE` (`[{"name": "pg_trgm", "kind": "skill", "contexts": ["PostgreSQL"]}]`), or `--scan FOLDER` for
-   what a folder's scan finds and the catalog does not know (with its package and manifest as contexts).
+   what a folder's scan finds and the catalog does not know. A term from a scan carries what helps place it: the line
+   naming it (a manifest's dependency line; never a comment or a line that looks secret), its file, package, version,
+   whether only development needs it, its ecosystem (`composer`, `npm` …), how it was found (`dependency`,
+   `config-file`, `command` …), and the package's own description and homepage where its lock file or installed
+   manifest (`composer.lock`, `node_modules`) gives them. `profilement scan --json` shows the same details.
    `profilement suggestions` lists the company's terms and what became of them (open, accepted with the entry it
    became, declined with the reason).
 

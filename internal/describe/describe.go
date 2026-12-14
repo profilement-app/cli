@@ -37,6 +37,11 @@ type Description struct {
 // secret are lines never sent: passwords, tokens, keys, credentials in URLs.
 var secret = regexp.MustCompile(`(?i)(password|passwort|passwd|secret|token|api[_-]?key|private[_ -]?key|credential|bearer|-----BEGIN|://[^/\s:@]+:[^@\s]+@|\b[A-Za-z0-9+/_-]{32,}\b)`)
 
+// LooksSecret says a line may hold a password, token, key or credentials, so it is never sent.
+func LooksSecret(line string) bool {
+	return secret.MatchString(line)
+}
+
 // markup is HTML, badges and images.
 var markup = regexp.MustCompile(`<[^>]+>|!\[[^\]]*\]\([^)]*\)`)
 

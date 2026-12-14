@@ -144,7 +144,9 @@ places it later knows what it means — and run
 profilement suggest --extra /tmp/profilement-suggest.json --scan . --json
 ```
 
-(`--scan .` adds the scan's terms the catalog does not know.) Each answer's `result` is `created`, `suggested` (listed
+(`--scan .` adds the scan's terms the catalog does not know, each with the line naming it, its file, package, version,
+ecosystem, how it was found, and its package's description and homepage; a term in the file may carry the same keys:
+`quote`, `file`, `package`, `version`, `dev`, `ecosystem`, `found_by`, `description`, `url`.) Each answer's `result` is `created`, `suggested` (listed
 already, met once more), `known` (the catalog knows it after all: `entry`), `excluded` (left out: `reason`) or
 `refused`. Tell the user briefly what was added. `profilement suggestions --json` lists the company's terms and what
 became of them: do not suggest a `declined` one again.
