@@ -586,6 +586,10 @@ func TestAnAnodosysConfigurationGivesItsServicesAndImages(t *testing.T) {
 
 	expect(t, found, "Anodosys", "", true)
 	expect(t, found, "PostgreSQL", "18", true)
+
+	if url := found["Anodosys"].URL; url != "https://www.anodosys.app" {
+		t.Errorf("Anodosys's homepage: %q", url)
+	}
 	expect(t, found, "PHP", "8.4", true)
 	expect(t, found, "PHP-FPM", "8.4", true)
 	expect(t, found, "Ubuntu", "26.04", true)

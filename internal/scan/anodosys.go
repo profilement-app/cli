@@ -38,7 +38,7 @@ func anodosys(file, relative string) []Term {
 		return nil
 	}
 
-	terms := []Term{{Name: "Anodosys", File: relative, Dev: true, Quote: anodosysQuote(config)}}
+	terms := []Term{{Name: "Anodosys", File: relative, Dev: true, Quote: anodosysQuote(config), URL: "https://www.anodosys.app"}}
 
 	for _, entry := range required {
 		match := anodosysRequire.FindStringSubmatch(entry)
