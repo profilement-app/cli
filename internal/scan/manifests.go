@@ -224,6 +224,11 @@ var alsoNames = map[string][]string{
 	"microsoft.entityframeworkcore.sqlserver": {"Microsoft SQL Server"}, "npgsql.entityframeworkcore.postgresql": {"PostgreSQL"},
 	"pomelo.entityframeworkcore.mysql": {"MySQL"}, "microsoft.entityframeworkcore.sqlite": {"SQLite"},
 	"stackexchange.redis": {"Redis"}, "microsoft.data.sqlclient": {"Microsoft SQL Server"}, "npgsql": {"PostgreSQL"},
+	// .NET Aspire's integrations bring the client they configure and its service.
+	"aspire.npgsql.entityframeworkcore.postgresql": {"Npgsql", "Entity Framework Core", "PostgreSQL"},
+	"aspire.npgsql": {"Npgsql", "PostgreSQL"}, "aspire.stackexchange.redis": {"StackExchange.Redis", "Redis"},
+	"aspire.microsoft.entityframeworkcore.sqlserver": {"Entity Framework Core", "Microsoft SQL Server"},
+	"aspire.hosting.nodejs":                          {"Node.js"},
 }
 
 // withAlsoNames is a package's term followed by the products alsoNames says it brings, without versions.

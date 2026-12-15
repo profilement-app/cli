@@ -680,6 +680,8 @@ func TestADotNetProjectGivesASPNETCoreTheResolvedVersionsAndItsTestPackagesForDe
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="7.0.1" />
     <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="2.8.2.3" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="2.88.3" />
+    <PackageReference Include="Aspire.StackExchange.Redis" Version="9.0.0" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.10.0" />
   </ItemGroup>
 </Project>`,
 		"src/Shop.Api/obj/project.assets.json": `{"libraries": {"AutoMapper/10.1.0": {"type": "package"}, "Npgsql/7.0.1": {"type": "package"},
@@ -705,6 +707,9 @@ func TestADotNetProjectGivesASPNETCoreTheResolvedVersionsAndItsTestPackagesForDe
 	expect(t, found, "Npgsql", "7.0.1", false)
 	expect(t, found, "SkiaSharp", "2.88.3", false)
 	expect(t, found, "PostgreSQL", "", false)
+	// An Aspire integration is Aspire's and brings its client; an instrumentation's version is its own.
+	expect(t, found, ".NET Aspire", "9.0.0", false)
+	expect(t, found, "OpenTelemetry", "", false)
 	expect(t, found, "FluentAssertions", "5.10.3", true)
 	expect(t, found, "xUnit.net", "", true)
 }

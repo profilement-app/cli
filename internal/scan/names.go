@@ -136,7 +136,8 @@ var knownNames = map[string]map[string]string{
 		"stackexchange.redis": "StackExchange.Redis", "microsoft.net.test.sdk": "VSTest", "fluentassertions": "FluentAssertions",
 		"mailkit": "MailKit", "mimekit": "MimeKit", "mapster*": "Mapster", "questpdf": "QuestPDF", "npgsql": "Npgsql",
 		"npgsql.*": "Npgsql", "testcontainers*": "Testcontainers", "skiasharp*": "SkiaSharp", "harfbuzzsharp*": "SkiaSharp",
-		"hangfire*": "Hangfire", "quartz*": "Quartz.NET", "nlog*": "NLog", "bogus": "Bogus", "refit*": "Refit",
+		"aspire.*": ".NET Aspire", "opentelemetry": "OpenTelemetry", "opentelemetry.*": "OpenTelemetry",
+		"riok.mapperly": "Mapperly", "scalar.aspnetcore": "Scalar", "hangfire*": "Hangfire", "quartz*": "Quartz.NET", "nlog*": "NLog", "bogus": "Bogus", "refit*": "Refit",
 	},
 	"rubygems": {
 		"rails": "Ruby on Rails", "rspec": "RSpec", "rspec-rails": "RSpec", "sidekiq": "Sidekiq", "devise": "Devise",
@@ -181,7 +182,7 @@ var addOns = map[string]bool{
 // Symfony 7): only a package knownNames names exactly gives the product's version.
 var otherVersions = []string{"doctrine/", "akeneo/", "phpstan/", "phpdocumentor/", "league/flysystem", "sentry/", "pimcore/", "spryker/", "oro/", "symfony/polyfill", "guzzlehttp/", "php-http/", "@tailwindcss/", "@fortawesome/", "magento/", "community-engineering/", "allure-framework/", "codeception/", "yajra/", "socialiteproviders/", "@types/", "@elastic/", "org.mariadb.jdbc:", "info.magnolia",
 	"automapper.", "mediatr.", "xunit.", "microsoft.extensions.", "@angular-devkit/", "swashbuckle.", "harfbuzzsharp",
-	"npgsql.", "mapster.", "@vitejs/"}
+	"npgsql.", "mapster.", "@vitejs/", "opentelemetry."}
 
 // versionless says a package's version is not its product's (addOns, otherVersions).
 func versionless(pkg string) bool {
