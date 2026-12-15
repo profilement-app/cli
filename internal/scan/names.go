@@ -62,7 +62,7 @@ var knownNames = map[string]map[string]string{
 	},
 	"npm": {
 		"react": "React", "react-dom": "React", "vue": "Vue.js", "@angular/core": "Angular", "@angular/*": "Angular",
-		"@angular/material": "Angular Material", "@angular/cdk": "Angular CDK", "@angular-devkit/*": "Angular",
+		"@angular/material": "Angular Material", "@angular/cdk": "Angular CDK", "@angular-devkit/*": "Angular", "@vitejs/*": "Vite",
 		// Angular's and TypeScript's runtime helpers, whose versions are their own (addOns).
 		"zone.js": "Angular", "tslib": "TypeScript", "svelte": "Svelte", "next": "Next.js",
 		"nuxt": "Nuxt", "typescript": "TypeScript", "vite": "Vite", "webpack": "webpack", "tailwindcss": "Tailwind CSS",
@@ -134,6 +134,9 @@ var knownNames = map[string]map[string]string{
 		// The products' own packages (an extension's version is its own: otherVersions) and .NET's parts.
 		"automapper": "AutoMapper", "mediatr*": "MediatR", "xunit*": "xUnit.net", "microsoft.extensions.*": ".NET",
 		"stackexchange.redis": "StackExchange.Redis", "microsoft.net.test.sdk": "VSTest", "fluentassertions": "FluentAssertions",
+		"mailkit": "MailKit", "mimekit": "MimeKit", "mapster*": "Mapster", "questpdf": "QuestPDF", "npgsql": "Npgsql",
+		"npgsql.*": "Npgsql", "testcontainers*": "Testcontainers", "skiasharp*": "SkiaSharp", "harfbuzzsharp*": "SkiaSharp",
+		"hangfire*": "Hangfire", "quartz*": "Quartz.NET", "nlog*": "NLog", "bogus": "Bogus", "refit*": "Refit",
 	},
 	"rubygems": {
 		"rails": "Ruby on Rails", "rspec": "RSpec", "rspec-rails": "RSpec", "sidekiq": "Sidekiq", "devise": "Devise",
@@ -177,7 +180,8 @@ var addOns = map[string]bool{
 // doctrine/orm 3.7, phpstan/extension-installer 1.4 beside phpstan/phpstan 2.1, symfony/polyfill-mbstring 1.33 beside
 // Symfony 7): only a package knownNames names exactly gives the product's version.
 var otherVersions = []string{"doctrine/", "akeneo/", "phpstan/", "phpdocumentor/", "league/flysystem", "sentry/", "pimcore/", "spryker/", "oro/", "symfony/polyfill", "guzzlehttp/", "php-http/", "@tailwindcss/", "@fortawesome/", "magento/", "community-engineering/", "allure-framework/", "codeception/", "yajra/", "socialiteproviders/", "@types/", "@elastic/", "org.mariadb.jdbc:", "info.magnolia",
-	"automapper.", "mediatr.", "xunit.", "microsoft.extensions.", "@angular-devkit/", "swashbuckle."}
+	"automapper.", "mediatr.", "xunit.", "microsoft.extensions.", "@angular-devkit/", "swashbuckle.", "harfbuzzsharp",
+	"npgsql.", "mapster.", "@vitejs/"}
 
 // versionless says a package's version is not its product's (addOns, otherVersions).
 func versionless(pkg string) bool {

@@ -677,9 +677,12 @@ func TestADotNetProjectGivesASPNETCoreTheResolvedVersionsAndItsTestPackagesForDe
     <PackageReference Include="StackExchange.Redis" Version="2.2.4" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="5.0.0" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="5.6.3" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="7.0.1" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="2.8.2.3" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="2.88.3" />
   </ItemGroup>
 </Project>`,
-		"src/Shop.Api/obj/project.assets.json": `{"libraries": {"AutoMapper/10.1.0": {"type": "package"},
+		"src/Shop.Api/obj/project.assets.json": `{"libraries": {"AutoMapper/10.1.0": {"type": "package"}, "Npgsql/7.0.1": {"type": "package"},
 	"AutoMapper.Extensions.Microsoft.DependencyInjection/8.1.0": {"type": "package"}, "Shop.Domain/1.0.0": {"type": "project"}}}`,
 		"tests/Shop.Tests/Shop.Tests.csproj": `<Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
@@ -698,6 +701,10 @@ func TestADotNetProjectGivesASPNETCoreTheResolvedVersionsAndItsTestPackagesForDe
 	expect(t, found, ".NET", "5.0", false)
 	// Swashbuckle's own version is no version of Swagger.
 	expect(t, found, "Swagger", "", false)
+	// A provider's and a native-asset package's versions are their own; Npgsql's comes from its own package.
+	expect(t, found, "Npgsql", "7.0.1", false)
+	expect(t, found, "SkiaSharp", "2.88.3", false)
+	expect(t, found, "PostgreSQL", "", false)
 	expect(t, found, "FluentAssertions", "5.10.3", true)
 	expect(t, found, "xUnit.net", "", true)
 }
