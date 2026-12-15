@@ -10,8 +10,8 @@ It reads files only, no AI and no upload of code: the manifests and lock files (
 `gradle/libs.versions.toml`, `*.csproj` with the versions NuGet resolved in `packages.lock.json` or
 `obj/project.assets.json` and ASP.NET Core for a web project, `Cargo.toml`), the images of
 Dockerfiles and Compose files, DDEV's configuration (PHP, Node.js, web server, database, Xdebug), Anodosys's
-`ads.json` (the services its development containers require through an extension or install with Cosyses, their
-images), the configuration
+`ads.json` (the services its development containers require through an extension or install with Cosyses, such as
+pgvector by PostgreSQL's script, the language model family a container downloads, their images), the configuration
 files of tools (PHPStan, ESLint, Vite, GitHub Actions, GitLab CI, a `justfile` …), the programs shell scripts,
 justfiles and Makefiles run (`docker`, `kubectl`, `rsync`, `mysqldump` …), the libraries and services
 templates load from CDNs (jsDelivr, unpkg, cdnjs, Tailwind's Play CDN, Stripe.js …), and which languages the

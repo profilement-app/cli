@@ -120,6 +120,9 @@ var knownNames = map[string]map[string]string{
 		"com.zaxxer:hikaricp": "HikariCP", "org.jooq:*": "jOOQ", "com.squareup.okhttp3:*": "OkHttp", "org.jsoup:jsoup": "jsoup",
 		// Magnolia's bundle gives the platform's version (its modules have versions of their own, otherVersions).
 		"info.magnolia.bundle:magnolia-bundle-parent": "Magnolia", "info.magnolia*": "Magnolia",
+		// Quarkus's LangChain4j extension has versions of its own (otherVersions).
+		"dev.langchain4j:*": "LangChain4j", "io.quarkiverse.langchain4j:*": "LangChain4j", "org.apache.pdfbox:*": "Apache PDFBox",
+		"org.keycloak:*": "Keycloak",
 	},
 	"gradle-plugin": {
 		"org.springframework.boot": "Spring Boot", "org.jetbrains.kotlin.jvm": "Kotlin", "com.android.application": "Android",
@@ -182,7 +185,7 @@ var addOns = map[string]bool{
 // Symfony 7): only a package knownNames names exactly gives the product's version.
 var otherVersions = []string{"doctrine/", "akeneo/", "phpstan/", "phpdocumentor/", "league/flysystem", "sentry/", "pimcore/", "spryker/", "oro/", "symfony/polyfill", "guzzlehttp/", "php-http/", "@tailwindcss/", "@fortawesome/", "magento/", "community-engineering/", "allure-framework/", "codeception/", "yajra/", "socialiteproviders/", "@types/", "@elastic/", "org.mariadb.jdbc:", "info.magnolia",
 	"automapper.", "mediatr.", "xunit.", "microsoft.extensions.", "@angular-devkit/", "swashbuckle.", "harfbuzzsharp",
-	"npgsql.", "mapster.", "@vitejs/", "opentelemetry."}
+	"npgsql.", "mapster.", "@vitejs/", "opentelemetry.", "io.quarkiverse."}
 
 // versionless says a package's version is not its product's (addOns, otherVersions).
 func versionless(pkg string) bool {

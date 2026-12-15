@@ -667,6 +667,44 @@ func TestAnAnodosysSetupWithoutExtensionsGivesWhatItsContainersInstallWithCosyse
 	}
 }
 
+func TestAnAnodosysContainerGivesWhatAnApplicationsScriptInstallsAndTheModelFamilyItDownloads(t *testing.T) {
+	found := byName(t, write(t, map[string]string{
+		"ads.json": `{
+	"system": {"serverNames": ["database", "llm", "login"]},
+	"database": {"imageName": "cosyses/ubuntu", "imageTag": "22.04",
+		"containerInstall": "cosyses PostgreSQL 17 --bindAddress 0.0.0.0 && cosyses PostgreSQL 17 pgvector.sh"},
+	"llm": {"imageName": "cosyses/ubuntu", "imageTag": "26.04",
+		"containerInstall": "cosyses llama.cpp 1.1 && cosyses llama.cpp 1.1 server.sh --huggingFaceModel Qwen/Qwen3-4B-GGUF:Q4_K_M"},
+	"login": {"imageName": "cosyses/ubuntu", "imageTag": "26.04", "containerInstall": "cosyses Java 25 && cosyses Keycloak 26.8"}
+}`,
+	}))
+
+	expect(t, found, "PostgreSQL", "17", true)
+	expect(t, found, "pgvector", "", true)
+	// Cosyses's routine version is no llama.cpp build.
+	expect(t, found, "llama.cpp", "", true)
+	expect(t, found, "Qwen", "", true)
+	expect(t, found, "Keycloak", "26.8", true)
+	expect(t, found, "Java", "25", true)
+}
+
+func TestQuarkussLangChain4jExtensionGivesLangChain4jAndTheAPIItTalksToWithoutItsOwnVersion(t *testing.T) {
+	found := byName(t, write(t, map[string]string{
+		"pom.xml": `<project><groupId>app.contracts</groupId><artifactId>contracts</artifactId>
+  <dependencies>
+    <dependency><groupId>io.quarkiverse.langchain4j</groupId><artifactId>quarkus-langchain4j-openai</artifactId><version>1.4.0</version></dependency>
+    <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-hibernate-validator</artifactId></dependency>
+    <dependency><groupId>org.apache.pdfbox</groupId><artifactId>pdfbox</artifactId><version>3.0.8</version></dependency>
+  </dependencies>
+</project>`,
+	}))
+
+	expect(t, found, "LangChain4j", "", false)
+	expect(t, found, "OpenAI API", "", false)
+	expect(t, found, "Hibernate Validator", "", false)
+	expect(t, found, "Apache PDFBox", "3.0.8", false)
+}
+
 func TestADotNetProjectGivesASPNETCoreTheResolvedVersionsAndItsTestPackagesForDevelopment(t *testing.T) {
 	found := byName(t, write(t, map[string]string{
 		"src/Shop.Api/Shop.Api.csproj": `<Project Sdk="Microsoft.NET.Sdk.Web">

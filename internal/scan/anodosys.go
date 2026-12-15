@@ -21,14 +21,34 @@ var anodosysServices = map[string][]string{
 
 var anodosysRequire = regexp.MustCompile(`^\{\{\{\w+\}\}\}/(.+)/([^/]+)\.json$`)
 
-// cosysesCall is a Cosyses installation in a container's "containerInstall": "cosyses Redis 6.0 --bindAddress …".
-var cosysesCall = regexp.MustCompile(`\bcosyses\s+([A-Za-z][\w.+-]*)\s+v?(\d+(?:\.\d+)*)`)
+// cosysesCall is a Cosyses installation in a container's "containerInstall": "cosyses Redis 6.0 --bindAddress …",
+// or one of an application's scripts: "cosyses PostgreSQL 17 pgvector.sh".
+var cosysesCall = regexp.MustCompile(`\bcosyses\s+([A-Za-z][\w.+-]*)\s+v?(\d+(?:\.\d+)*)(?:\s+([\w.-]+\.sh)\b)?`)
 
 // cosysesApplications are the products of Cosyses's applications beside anodosysServices' names, by lower-case name.
 var cosysesApplications = map[string][]string{
 	"sqlserver": {"Microsoft SQL Server"}, "dotnet": {".NET"}, "node.js": {"Node.js"}, "php": {"PHP"}, "java": {"Java"},
 	"go": {"Go"}, "python": {"Python"}, "composer": {"PHP Composer"}, "mongodb": {"MongoDB"}, "oracle": {"Oracle Database"},
+	"keycloak": {"Keycloak"}, "jaeger": {"Jaeger"}, "llama.cpp": {"llama.cpp"}, "maven": {"Maven"}, "helm": {"Helm"},
+	"kubernetes": {"Kubernetes"}, "ollama": {"Ollama"}, "kafka": {"Apache Kafka"}, "grafana": {"Grafana"},
+	"prometheus": {"Prometheus"}, "minio": {"MinIO"}, "gradle": {"Gradle"},
 }
+
+// cosysesScripts are the products an application's script installs beside it, by lower-case "application/script".
+var cosysesScripts = map[string][]string{"postgresql/pgvector.sh": {"pgvector"}, "postgresql/postgis.sh": {"PostGIS"}}
+
+// cosysesVersionless are applications whose Cosyses version is no release of the product (llama.cpp's builds are
+// numbered b1234).
+var cosysesVersionless = map[string]bool{"llama.cpp": true}
+
+// modelFamilies are the language model families a Hugging Face organisation publishes ("Qwen/Qwen3-4B-GGUF").
+var modelFamilies = map[string]string{
+	"qwen": "Qwen", "meta-llama": "Llama", "mistralai": "Mistral", "deepseek-ai": "DeepSeek", "liquidai": "Liquid AI LFM",
+	"ibm-granite": "Granite", "microsoft": "Phi", "google": "Gemma",
+}
+
+// huggingFaceModel is a model a container's installation downloads from Hugging Face ("--huggingFaceModel Qwen/…").
+var huggingFaceModel = regexp.MustCompile(`--huggingFaceModel\s+["']?([\w.-]+)/`)
 
 // anodosys reads ads.json, the configuration of Anodosys, a tool running a project's development containers: the
 // services it requires with their versions (from an extension's files, or the Cosyses routines its containers install)
@@ -127,8 +147,24 @@ func cosysesInstalls(raw json.RawMessage, relative string) []Term {
 				names = anodosysServices[application]
 			}
 
+			version := match[2]
+
+			if cosysesVersionless[application] {
+				version = ""
+			}
+
 			for _, name := range names {
-				terms = append(terms, Term{Name: name, Version: match[2], File: relative, Dev: true})
+				terms = append(terms, Term{Name: name, Version: version, File: relative, Dev: true})
+			}
+
+			for _, name := range cosysesScripts[application+"/"+strings.ToLower(match[3])] {
+				terms = append(terms, Term{Name: name, File: relative, Dev: true})
+			}
+		}
+
+		for _, match := range huggingFaceModel.FindAllStringSubmatch(command, -1) {
+			if family, ok := modelFamilies[strings.ToLower(match[1])]; ok {
+				terms = append(terms, Term{Name: family, File: relative, Dev: true})
 			}
 		}
 	}
