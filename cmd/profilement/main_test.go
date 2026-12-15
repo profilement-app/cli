@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -29,7 +30,7 @@ type profilement struct {
 	requests  []string
 	// catalogVersion is the catalog's ETag (without quotes); lookups are the terms looked up.
 	catalogVersion string
-	lookups        []api.Term
+	lookups        []api.Asked
 	// suggestions are the terms suggested, sources where they came from.
 	suggestions []api.Suggestion
 	sources     []api.SuggestionSource
@@ -126,7 +127,7 @@ func newProfilement(t *testing.T) *profilement {
 			_ = json.NewEncoder(writer).Encode(map[string]any{"terms": answers})
 		case "/api/v1/catalog/lookup":
 			var asked struct {
-				Terms []api.Term `json:"terms"`
+				Terms []api.Asked `json:"terms"`
 			}
 			body, _ := io.ReadAll(request.Body)
 			_ = json.Unmarshal(body, &asked)
@@ -153,6 +154,10 @@ func newProfilement(t *testing.T) *profilement {
 					answer.Found = &api.Found{Kind: "skill", Level: "group", Code: "payments", Name: "Payments"}
 				case "machine learning":
 					answer.Found = &api.Found{Kind: "skill", Level: "group", Code: "ml", Name: "Machine Learning", Place: []string{"IT", "Artificial Intelligence"}}
+				case "gizmo":
+					if slices.Contains(term.Contexts, "npm") {
+						answer.Found = &api.Found{Kind: "skill", Level: "skill", Code: "gizmo", Name: "Gizmo (npm package)", By: "context"}
+					}
 				}
 
 				answers = append(answers, answer)
@@ -998,7 +1003,7 @@ func TestSuggestFromAScanSendsWhatTheCatalogDoesNotKnow(t *testing.T) {
 
 	// PHP and PHP Composer are known to the catalog (the fake's lookup); only quuxware is suggested.
 	if len(fake.suggestions) != 1 || fake.suggestions[0].Name != "quuxware" ||
-		strings.Join(fake.suggestions[0].Contexts, "|") != "acme/quuxware|composer.json" || fake.sources[0].Label != "profilement-cli dev: "+filepath.Base(folder) {
+		strings.Join(fake.suggestions[0].Contexts, "|") != "composer|PHP|composer.json|acme/quuxware" || fake.sources[0].Label != "profilement-cli dev: "+filepath.Base(folder) {
 		t.Errorf("sent: %+v from %+v", fake.suggestions, fake.sources)
 	}
 
@@ -1052,6 +1057,54 @@ func TestANameTheCatalogTakesOnlyInAContextIsKnownWhenTheScanFoundItThere(t *tes
 
 	if strings.Join(suggested, ",") != "pip" {
 		t.Errorf("suggested as concurrently: %v (only the Python package is unknown)", suggested)
+	}
+}
+
+func TestTheLookupSendsTheWordsATermWasMetBesideAndTakesTheServersAnswerByThem(t *testing.T) {
+	isolated(t)
+	fake := newProfilement(t)
+	signedInTo(t, fake)
+	folder := t.TempDir()
+
+	if err := os.WriteFile(filepath.Join(folder, "package.json"), []byte(`{"dependencies": {"gizmo": "^2.0"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := execute("", "scan", folder, "--catalog")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The fake's lookup knows gizmo only beside npm; the local catalog copy doesn't know it at all.
+	if !strings.Contains(out, "gizmo → Gizmo (npm package)") {
+		t.Errorf("scan --catalog: %q", out)
+	}
+
+	var sent []string
+
+	for _, asked := range fake.lookups {
+		if asked.Name == "gizmo" {
+			sent = asked.Contexts
+		}
+	}
+
+	if strings.Join(sent, "|") != "npm|Node.js|JavaScript|package.json|gizmo" {
+		t.Errorf("gizmo's contexts sent: %q", sent)
+	}
+
+	out, err = execute("", "lookup", "gizmo", "--context", "npm, package.json")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(out, "gizmo → Gizmo (npm package)  by its context") {
+		t.Errorf("lookup --context: %q", out)
+	}
+
+	if out, _ = execute("", "lookup", "gizmo"); !strings.Contains(out, "Not in the catalog (1):\n  gizmo") {
+		t.Errorf("lookup without contexts: %q", out)
 	}
 }
 

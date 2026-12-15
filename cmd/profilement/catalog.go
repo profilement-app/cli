@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/profilement-app/cli/internal/api"
@@ -193,7 +194,8 @@ func lookupCommand(arguments []string, out io.Writer) error {
 	flags := flag.NewFlagSet("lookup", flag.ContinueOnError)
 	asJSON := flags.Bool("json", false, "print the answers as JSON")
 	kind := flags.String("kind", "", "the kind of the names given: skill (the default), classification, role or industry")
-	extraFile := flags.String("extra", "", "a JSON file of terms, as add and update take it")
+	extraFile := flags.String("extra", "", `a JSON file of terms, as add and update take it, each with optional "contexts"`)
+	contexts := flags.String("context", "", "words the names given were met beside, comma-separated (\"npm,package.json\")")
 
 	if err := parseInterspersed(flags, arguments); err != nil {
 		return err
@@ -207,16 +209,16 @@ func lookupCommand(arguments []string, out io.Writer) error {
 		return fmt.Errorf("--kind %q: one of %s", *kind, strings.Join(api.Kinds, ", "))
 	}
 
-	var terms []api.Term
+	var terms []api.Asked
 
 	for _, name := range flags.Args() {
 		if name = strings.TrimSpace(name); name != "" {
-			terms = append(terms, api.Term{Name: name, Kind: *kind})
+			terms = append(terms, api.Asked{Term: api.Term{Name: name, Kind: *kind}, Contexts: splitList(*contexts)})
 		}
 	}
 
 	if *extraFile != "" {
-		extra, err := extraTerms(*extraFile)
+		extra, err := askedFile(*extraFile)
 
 		if err != nil {
 			return err
@@ -382,7 +384,7 @@ func unknownTerms(profilement *api.Client, folder string) ([]api.Suggestion, err
 	for _, term := range checked {
 		if term.Found == nil {
 			unknown = append(unknown, api.Suggestion{
-				Name: term.Name, Contexts: []string{term.Package, filepath.Base(term.File)}, Quote: term.Quote,
+				Name: term.Name, Contexts: termContexts(term.Term), Quote: term.Quote,
 				File: term.File, URL: term.URL, Description: term.Description, Package: term.Package,
 				Version: term.Version, Dev: term.Dev, Ecosystem: term.Ecosystem, FoundBy: term.FoundBy,
 			})
@@ -546,7 +548,7 @@ func isKind(kind string) bool {
 }
 
 // printLookup says which terms the catalog knows (under which name and where) and which it does not.
-func printLookup(out io.Writer, terms []api.Term, answers []api.LookedUp) {
+func printLookup(out io.Writer, terms []api.Asked, answers []api.LookedUp) {
 	var known, unknown []string
 
 	for index, answer := range answers {
@@ -580,6 +582,10 @@ func printLookup(out io.Writer, terms []api.Term, answers []api.LookedUp) {
 
 		if answer.Found.Broad() {
 			line += "  only as a " + answer.Found.Level + ", no " + kindLabel(answer.Kind) + " of its own"
+		}
+
+		if answer.Found.By == "context" {
+			line += "  by its context"
 		}
 
 		known = append(known, line)
@@ -616,7 +622,7 @@ type checkedTerm struct {
 // plugin, without the plugin's version. When the catalog cannot be asked, the terms stay as they are.
 func withGuessedProducts(profilement *api.Client, terms []scan.Term) []scan.Term {
 	have := map[string]bool{}
-	var asked []api.Term
+	var asked []api.Asked
 	var from []int
 
 	for _, term := range terms {
@@ -625,7 +631,7 @@ func withGuessedProducts(profilement *api.Client, terms []scan.Term) []scan.Term
 
 	for index, term := range terms {
 		for _, guess := range term.Guesses {
-			asked = append(asked, api.Term{Name: guess})
+			asked = append(asked, api.Asked{Term: api.Term{Name: guess}})
 			from = append(from, index)
 		}
 	}
@@ -667,10 +673,10 @@ func checkTerms(terms []scan.Term) ([]checkedTerm, error) {
 		return nil, fmt.Errorf("--catalog: %w", err)
 	}
 
-	asked := make([]api.Term, 0, len(terms))
+	asked := make([]api.Asked, 0, len(terms))
 
 	for _, term := range terms {
-		asked = append(asked, api.Term(term))
+		asked = append(asked, api.Asked{Term: api.Term(term), Contexts: termContexts(term)})
 	}
 
 	profilement := client(settings)
@@ -694,7 +700,8 @@ func checkTerms(terms []scan.Term) ([]checkedTerm, error) {
 		checked = append(checked, checkedTerm{Term: term, Found: found})
 	}
 
-	// Without the catalog, context-bound names stay unknown, as the lookup answered.
+	// The lookup finds context-bound names by the contexts sent; a server from before that is helped by the local
+	// copy. Without either, they stay unknown, as the lookup answered.
 	if unknown {
 		if catalog, _, err := currentCatalog(profilement, settings, false); err == nil {
 			byContext(catalog, checked)
@@ -710,9 +717,23 @@ var ecosystemWords = map[string][]string{
 	"maven": {"Java"}, "gradle": {"Java", "Kotlin"}, "nuget": {".NET", "C#"}, "rubygems": {"Ruby"},
 }
 
+// termContexts are the words a scanned term was met beside: its ecosystem, the ecosystem's language, its manifest
+// and its package.
+func termContexts(term scan.Term) []string {
+	contexts := append([]string{term.Ecosystem}, ecosystemWords[term.Ecosystem]...)
+
+	if term.File != "" {
+		contexts = append(contexts, filepath.Base(term.File))
+	}
+
+	contexts = append(contexts, term.Package)
+
+	return slices.DeleteFunc(contexts, func(word string) bool { return strings.TrimSpace(word) == "" })
+}
+
 // byContext finds the entries of terms the lookup doesn't know whose name the catalog takes only beside certain words
-// ("concurrently" beside npm or package.json, as the English word means something else). The lookup takes no
-// context, but the scan knows the term's: its ecosystem, the ecosystem's language, its manifest and its package.
+// ("concurrently" beside npm or package.json, as the English word means something else), by the scan's contexts
+// (termContexts), for a server whose lookup takes no contexts yet.
 func byContext(catalog *api.Catalog, checked []checkedTerm) {
 	type bound struct {
 		entry    api.CatalogEntry
@@ -737,12 +758,9 @@ func byContext(catalog *api.Catalog, checked []checkedTerm) {
 
 		words := map[string]bool{}
 
-		for _, word := range append([]string{term.Ecosystem, filepath.Base(term.File), term.Package}, ecosystemWords[term.Ecosystem]...) {
+		for _, word := range termContexts(term.Term) {
 			words[strings.ToLower(strings.TrimSpace(word))] = true
 		}
-
-		delete(words, "")
-		delete(words, ".")
 
 	candidates:
 		for _, candidate := range byName[strings.ToLower(strings.TrimSpace(term.Name))] {

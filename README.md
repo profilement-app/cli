@@ -71,10 +71,11 @@ against `SHA256SUMS`, and put `profilement` on your `PATH`.
    `profilement scan --catalog` also says which of the terms Profilement's catalog knows (and under which name or as
    which part of a skill), and which it does not know yet. A name the catalog takes only in a context, such as
    `concurrently` beside npm or `package.json`, counts when the scan found it there: its ecosystem, that ecosystem's
-   language, its manifest or its package. `profilement catalog` keeps a copy of the catalog your
-   company sees (fetched again only when it changed; `--search TEXT` finds entries by name, translation or synonym),
-   and `profilement lookup NAME… [--kind KIND] [--extra FILE]` asks which entry each name matches, the same way the
-   review page matches them.
+   language, its manifest or its package, which the lookup and suggestions send as the term's contexts. `profilement
+   catalog` keeps a copy of the catalog your company sees (fetched again only when it changed; `--search TEXT` finds
+   entries by name, translation or synonym), and `profilement lookup NAME… [--kind KIND] [--context WORDS] [--extra
+   FILE]` asks which entry each name matches, the same way the review page matches them (`--context`: words the names
+   were met beside, comma-separated; in the file, `"contexts"` per term).
 
    What the catalog lacks can be put on your company's list of terms, where it is reviewed and placed later:
    `profilement suggest NAME… [--kind KIND] [--context WORDS]` (words the names were met beside, comma-separated),

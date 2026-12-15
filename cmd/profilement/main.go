@@ -41,7 +41,8 @@ Usage:
   profilement projects [--json]                      list the projects update may name
   profilement catalog [--search TEXT] [--json]       the catalog your company sees (kept here, fetched when it changed)
   profilement lookup [NAME…] [--kind KIND]           which catalog entry each name matches (as the review page
-                     [--extra FILE] [--json]         matches them); --extra: the terms of a file as add takes it
+                     [--context WORDS] [--extra FILE] matches them); --context: words they were met beside,
+                     [--json]                        comma-separated; --extra: [{"name", "kind", "contexts"}]
   profilement suggest [NAME…] [--kind KIND]          offer terms the catalog lacks for your company's list of terms
                       [--context WORDS] [--extra FILE] (--context: words they were met beside, comma-separated;
                       [--scan FOLDER] [--project CODE] --extra: [{"name", "kind", "contexts"}]; --scan: what the
@@ -498,19 +499,36 @@ func projectsCommand(arguments []string, out io.Writer) error {
 
 // extraTerms reads the terms of --extra: a JSON list of terms.
 func extraTerms(path string) ([]api.Term, error) {
+	asked, err := askedFile(path)
+
+	if err != nil {
+		return nil, err
+	}
+
+	terms := make([]api.Term, 0, len(asked))
+
+	for _, term := range asked {
+		terms = append(terms, term.Term)
+	}
+
+	return terms, nil
+}
+
+// askedFile reads a JSON list of terms with the words each was met beside ("contexts").
+func askedFile(path string) ([]api.Asked, error) {
 	content, err := os.ReadFile(path)
 
 	if err != nil {
 		return nil, err
 	}
 
-	var terms []api.Term
+	var terms []api.Asked
 
 	if err := json.Unmarshal(content, &terms); err != nil {
 		return nil, fmt.Errorf("%s is no JSON list of terms: %w", path, err)
 	}
 
-	var kept []api.Term
+	var kept []api.Asked
 
 	for _, term := range terms {
 		if term.Kind == "skill" {

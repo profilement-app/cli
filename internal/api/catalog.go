@@ -144,18 +144,31 @@ func (client *Client) Catalog(etag string) (*Catalog, error) {
 	return &catalog, nil
 }
 
+// Asked is a term to look up with the words it was met beside (its ecosystem, language, manifest, package): a name
+// the catalog takes only beside certain words ("concurrently" beside npm) is found when one of them is among these.
+type Asked struct {
+	Term
+	// Contexts: at most 20, each up to 120 characters (Lookup cuts them).
+	Contexts []string `json:"contexts,omitempty"`
+}
+
 // Lookup asks which catalog entry each term matches, with the review page's own matching; the answers come in the
 // terms' order.
-func (client *Client) Lookup(terms []Term) ([]LookedUp, error) {
+func (client *Client) Lookup(terms []Asked) ([]LookedUp, error) {
 	var all []LookedUp
 
 	for start := 0; start < len(terms); start += maxLookup {
-		chunk := terms[start:min(start+maxLookup, len(terms))]
+		chunk := append([]Asked(nil), terms[start:min(start+maxLookup, len(terms))]...)
+
+		for index := range chunk {
+			chunk[index].Contexts = fitContexts(chunk[index].Contexts)
+		}
+
 		var answer struct {
 			Terms []LookedUp `json:"terms"`
 		}
 
-		if err := client.do(http.MethodPost, "/api/v1/catalog/lookup", map[string][]Term{"terms": chunk}, &answer); err != nil {
+		if err := client.do(http.MethodPost, "/api/v1/catalog/lookup", map[string][]Asked{"terms": chunk}, &answer); err != nil {
 			return nil, err
 		}
 

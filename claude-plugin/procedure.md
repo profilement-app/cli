@@ -73,7 +73,10 @@ what only development uses — or `{"name": "Middleware", "kind": "classificatio
 you found beyond the scan.
 
 Then check them against the catalog: `profilement lookup --extra /tmp/profilement-extra.json --json` answers per term
-with the entry it matches (`found`: name, `place` above it, `parts` for a specification) or null. To find the name the
+with the entry it matches (`found`: name, `place` above it, `parts` for a specification) or null. Give a term with an
+ambiguous name the words it was met beside as `"contexts"` (`["npm", "package.json"]`): a name the catalog takes only
+beside certain words is then found (`found.by` is `context`). Look a term up under each kind it could be (skill,
+`classification`, `industry`) before keeping it as unknown. To find the name the
 catalog uses for something, `profilement catalog --search "<word>"` lists entries by name, translation or synonym.
 Where the catalog knows a term under another name, use the catalog's name. Name a product's part together with its
 product ("Symfony Routing", "Laravel Tinker", not "Routing"): a part named alone is not matched, since this lookup does
