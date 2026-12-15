@@ -148,7 +148,12 @@ func (client *Client) Send(proposal Proposal) (*Sent, error) {
 }
 
 func (client *Client) do(method, path string, body any, answer any) error {
-	response, content, err := client.request(method, path, body, nil, 10<<20)
+	return client.doWithin(method, path, body, answer, 10<<20)
+}
+
+// doWithin is do for an answer of at most limit bytes.
+func (client *Client) doWithin(method, path string, body any, answer any, limit int64) error {
+	response, content, err := client.request(method, path, body, nil, limit)
 
 	if err != nil {
 		return err
@@ -161,7 +166,8 @@ func (client *Client) do(method, path string, body any, answer any) error {
 	return json.Unmarshal(content, answer)
 }
 
-// request sends a request with the token and returns the answer and at most limit bytes of its body.
+// request sends a request with the token and returns the answer and its body; a body over limit bytes is an error,
+// not a cut one that fails to parse.
 func (client *Client) request(method, path string, body any, headers map[string]string, limit int64) (*http.Response, []byte, error) {
 	var reader io.Reader
 
@@ -200,10 +206,14 @@ func (client *Client) request(method, path string, body any, headers map[string]
 	}
 
 	defer response.Body.Close()
-	content, err := io.ReadAll(io.LimitReader(response.Body, limit))
+	content, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
 
 	if err != nil {
 		return nil, nil, fmt.Errorf("Profilement's answer could not be read: %w", err)
+	}
+
+	if int64(len(content)) > limit {
+		return nil, nil, fmt.Errorf("Profilement's answer is larger than %d MB, more than this command reads", limit>>20)
 	}
 
 	return response, content, nil

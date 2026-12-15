@@ -50,6 +50,33 @@ func TestMeSendsTheTokenAsABearerAndReadsTheAccount(t *testing.T) {
 	}
 }
 
+func TestTheCompanysListIsReadBeyondTenMegabytesAndAnAnswerTooLargeSaysSoInsteadOfBreaking(t *testing.T) {
+	description := strings.Repeat("d", 900)
+	var terms []string
+
+	for range 12_000 {
+		terms = append(terms, `{"name": "Quux", "kind": "skill", "state": "open", "description": "`+description+`"}`)
+	}
+
+	list := `{"terms": [` + strings.Join(terms, ",") + `]}`
+	server, _ := fakeServer(t, func(path string) (int, string) {
+		if path == "/api/v1/me" {
+			return 200, `{"code": "anna", "name": "` + strings.Repeat("a", 11<<20) + `"}`
+		}
+
+		return 200, list
+	})
+	client := New(server.URL, "1|pfm_secret", "profilement-cli/test")
+
+	if listed, err := client.Suggestions(); err != nil || len(listed) != 12_000 {
+		t.Errorf("a list of %d MB: %d terms, %v", len(list)>>20, len(listed), err)
+	}
+
+	if _, err := client.Me(); err == nil || !strings.Contains(err.Error(), "larger than 10 MB") {
+		t.Errorf("an answer over the limit: %v", err)
+	}
+}
+
 func TestProjectsAndSend(t *testing.T) {
 	server, requests := fakeServer(t, func(path string) (int, string) {
 		if path == "/api/v1/projects" {

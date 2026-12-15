@@ -341,7 +341,8 @@ func (client *Client) Suggestions() ([]ListedTerm, error) {
 		Terms []ListedTerm `json:"terms"`
 	}
 
-	if err := client.do(http.MethodGet, "/api/v1/catalog/suggestions", nil, &answer); err != nil {
+	// The company's list holds every term of its job ads and projects (beyond 10 MB at 20,000 terms).
+	if err := client.doWithin(http.MethodGet, "/api/v1/catalog/suggestions", nil, &answer, 256<<20); err != nil {
 		return nil, err
 	}
 
