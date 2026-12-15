@@ -61,7 +61,10 @@ var knownNames = map[string]map[string]string{
 		"nikic/php-parser": "PHP-Parser",
 	},
 	"npm": {
-		"react": "React", "react-dom": "React", "vue": "Vue.js", "@angular/core": "Angular", "svelte": "Svelte", "next": "Next.js",
+		"react": "React", "react-dom": "React", "vue": "Vue.js", "@angular/core": "Angular", "@angular/*": "Angular",
+		"@angular/material": "Angular Material", "@angular/cdk": "Angular CDK", "@angular-devkit/*": "Angular",
+		// Angular's and TypeScript's runtime helpers, whose versions are their own (addOns).
+		"zone.js": "Angular", "tslib": "TypeScript", "svelte": "Svelte", "next": "Next.js",
 		"nuxt": "Nuxt", "typescript": "TypeScript", "vite": "Vite", "webpack": "webpack", "tailwindcss": "Tailwind CSS",
 		"bootstrap": "Bootstrap", "jquery": "jQuery", "axios": "Axios", "express": "Express", "@nestjs/core": "NestJS",
 		"jest": "Jest", "vitest": "Vitest", "@playwright/test": "Playwright", "playwright": "Playwright", "cypress": "Cypress",
@@ -128,6 +131,9 @@ var knownNames = map[string]map[string]string{
 		"nunit": "NUnit", "newtonsoft.json": "Json.NET", "serilog*": "Serilog", "automapper*": "AutoMapper", "moq": "Moq",
 		"mediatr": "MediatR", "dapper": "Dapper", "fluentvalidation*": "FluentValidation", "masstransit*": "MassTransit",
 		"polly": "Polly", "swashbuckle.aspnetcore*": "Swagger",
+		// The products' own packages (an extension's version is its own: otherVersions) and .NET's parts.
+		"automapper": "AutoMapper", "mediatr*": "MediatR", "xunit*": "xUnit.net", "microsoft.extensions.*": ".NET",
+		"stackexchange.redis": "StackExchange.Redis", "microsoft.net.test.sdk": "VSTest", "fluentassertions": "FluentAssertions",
 	},
 	"rubygems": {
 		"rails": "Ruby on Rails", "rspec": "RSpec", "rspec-rails": "RSpec", "sidekiq": "Sidekiq", "devise": "Devise",
@@ -150,7 +156,8 @@ var addOns = map[string]bool{
 	"stof/doctrine-extensions-bundle": true, "lexik/jwt-authentication-bundle": true, "firebase/php-jwt": true,
 	"lcobucci/jwt": true, "league/oauth2-server": true, "php-amqplib/php-amqplib": true, "anthropic-ai/sdk": true,
 	"openai-php/client": true, "stripe/stripe-php": true, "pg": true, "mysql2": true, "ioredis": true,
-	"kafkajs": true, "amqplib": true, "openai": true, "@anthropic-ai/sdk": true, "anthropic": true,
+	"kafkajs": true, "amqplib": true, "openai": true, "@anthropic-ai/sdk": true, "anthropic": true, "zone.js": true,
+	"tslib": true,
 	// Symfony's packages with versions of their own (its components share Symfony's).
 	"symfony/flex": true, "symfony/maker-bundle": true, "symfony/monolog-bundle": true, "symfony/webpack-encore-bundle": true,
 	"symfony/stimulus-bundle": true, "symfony/panther": true, "php-webdriver/webdriver": true, "facebook/webdriver": true, "cors": true,
@@ -169,7 +176,8 @@ var addOns = map[string]bool{
 // otherVersions are families whose packages have version numbers of their own (doctrine/doctrine-bundle 2.19 beside
 // doctrine/orm 3.7, phpstan/extension-installer 1.4 beside phpstan/phpstan 2.1, symfony/polyfill-mbstring 1.33 beside
 // Symfony 7): only a package knownNames names exactly gives the product's version.
-var otherVersions = []string{"doctrine/", "akeneo/", "phpstan/", "phpdocumentor/", "league/flysystem", "sentry/", "pimcore/", "spryker/", "oro/", "symfony/polyfill", "guzzlehttp/", "php-http/", "@tailwindcss/", "@fortawesome/", "magento/", "community-engineering/", "allure-framework/", "codeception/", "yajra/", "socialiteproviders/", "@types/", "@elastic/", "org.mariadb.jdbc:", "info.magnolia"}
+var otherVersions = []string{"doctrine/", "akeneo/", "phpstan/", "phpdocumentor/", "league/flysystem", "sentry/", "pimcore/", "spryker/", "oro/", "symfony/polyfill", "guzzlehttp/", "php-http/", "@tailwindcss/", "@fortawesome/", "magento/", "community-engineering/", "allure-framework/", "codeception/", "yajra/", "socialiteproviders/", "@types/", "@elastic/", "org.mariadb.jdbc:", "info.magnolia",
+	"automapper.", "mediatr.", "xunit.", "microsoft.extensions.", "@angular-devkit/", "swashbuckle."}
 
 // versionless says a package's version is not its product's (addOns, otherVersions).
 func versionless(pkg string) bool {

@@ -220,6 +220,10 @@ var alsoNames = map[string][]string{
 	// Ktor's server engines.
 	"io.ktor:ktor-server-netty": {"Netty"}, "io.ktor:ktor-server-jetty": {"Jetty"}, "io.ktor:ktor-server-tomcat": {"Apache Tomcat"},
 	"io.ktor:ktor-server-jetty-jakarta": {"Jetty"}, "io.ktor:ktor-server-tomcat-jakarta": {"Apache Tomcat"},
+	// Entity Framework Core's database providers, and the .NET clients of a service.
+	"microsoft.entityframeworkcore.sqlserver": {"Microsoft SQL Server"}, "npgsql.entityframeworkcore.postgresql": {"PostgreSQL"},
+	"pomelo.entityframeworkcore.mysql": {"MySQL"}, "microsoft.entityframeworkcore.sqlite": {"SQLite"},
+	"stackexchange.redis": {"Redis"}, "microsoft.data.sqlclient": {"Microsoft SQL Server"}, "npgsql": {"PostgreSQL"},
 }
 
 // withAlsoNames is a package's term followed by the products alsoNames says it brings, without versions.
@@ -962,7 +966,10 @@ var (
 	dotnetPackage   = regexp.MustCompile(`<PackageReference\s+Include="([^"]+)"(?:\s+Version="([^"]+)")?`)
 )
 
-// csproj reads a .NET project file: the target framework and the NuGet packages.
+// csproj reads a .NET project file: the target framework (ASP.NET Core's too for a web project), the NuGet packages,
+// and the exact versions NuGet resolved for the products they name (nugetResolved: an extension package's own version,
+// "AutoMapper.Extensions.Microsoft.DependencyInjection" 8.1, is no AutoMapper version; AutoMapper 10.1 is resolved).
+// A test project's packages are for development only.
 func csproj(path, relative string) []Term {
 	content := readFile(path)
 	terms := []Term{{Name: "C#", File: relative}, {Name: ".NET", File: relative}}
@@ -971,12 +978,68 @@ func csproj(path, relative string) []Term {
 		terms[1].Version = match[1]
 	}
 
+	if strings.Contains(content, `Sdk="Microsoft.NET.Sdk.Web"`) {
+		terms = append(terms, Term{Name: "ASP.NET Core", Version: terms[1].Version, File: relative})
+	}
+
+	test := strings.Contains(strings.ToLower(filepath.Base(path)), "test") || strings.Contains(content, "<IsTestProject>true") ||
+		strings.Contains(content, `Include="Microsoft.NET.Test.Sdk"`)
+	resolved := nugetResolved(path)
+	names := map[string]bool{}
+
 	for _, match := range dotnetPackage.FindAllStringSubmatch(content, -1) {
 		lower := strings.ToLower(match[1])
-		terms = append(terms, Term{Name: displayName("nuget", lower), Package: lower, Version: versionOf(match[2]), File: relative, Dev: strings.Contains(lower, "test") || strings.Contains(lower, "xunit") || strings.Contains(lower, "nunit")})
+		dev := test || strings.Contains(lower, "test") || strings.Contains(lower, "xunit") || strings.Contains(lower, "nunit")
+		term := Term{Name: displayName("nuget", lower), Package: lower, Version: versionOf(match[2]), File: relative, Dev: dev}
+		names[term.Name] = term.Dev
+		terms = append(terms, withAlsoNames(term)...)
+	}
+
+	// The product's own package as NuGet resolved it, when the project names the product by another of its packages.
+	for _, pkg := range sortedKeys(knownNames["nuget"]) {
+		name := knownNames["nuget"][pkg]
+
+		if dev, ok := names[name]; ok && !strings.HasSuffix(pkg, "*") && resolved[pkg] != "" {
+			terms = append(terms, Term{Name: name, Package: pkg, Version: resolved[pkg], File: relative, Dev: dev})
+		}
 	}
 
 	return terms
+}
+
+// nugetResolved are the package versions NuGet resolved for a project file, by lower-case name: from its lock file
+// packages.lock.json, else from the restore's obj/project.assets.json; none before a restore.
+func nugetResolved(path string) map[string]string {
+	resolved := map[string]string{}
+	var lock struct {
+		Dependencies map[string]map[string]struct {
+			Resolved string `json:"resolved"`
+		} `json:"dependencies"`
+	}
+
+	if json.Unmarshal([]byte(readFile(sibling(path, "packages.lock.json"))), &lock) == nil {
+		for _, framework := range lock.Dependencies {
+			for name, item := range framework {
+				resolved[strings.ToLower(name)] = item.Resolved
+			}
+		}
+	}
+
+	var assets struct {
+		Libraries map[string]struct {
+			Type string `json:"type"`
+		} `json:"libraries"`
+	}
+
+	if len(resolved) == 0 && json.Unmarshal([]byte(readFile(filepath.Join(filepath.Dir(path), "obj", "project.assets.json"))), &assets) == nil {
+		for key, library := range assets.Libraries {
+			if name, version, ok := strings.Cut(key, "/"); ok && library.Type == "package" {
+				resolved[strings.ToLower(name)] = version
+			}
+		}
+	}
+
+	return resolved
 }
 
 // cargo reads Cargo.toml: the dependencies, the dev-dependencies, with the exact versions of Cargo.lock.

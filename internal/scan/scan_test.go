@@ -639,6 +639,69 @@ func TestAMagnoliaProjectGivesMagnoliaWithItsBundlesVersionNotItsOwnModules(t *t
 	}
 }
 
+func TestAnAnodosysSetupWithoutExtensionsGivesWhatItsContainersInstallWithCosyses(t *testing.T) {
+	found := byName(t, write(t, map[string]string{
+		"ads.json": `{
+	"system": {"serverNames": ["database", "app"]},
+	"database": {"imageName": "cosyses/ubuntu", "imageTag": "20.04",
+		"containerInstall": "cosyses SQLServer 2019 --saPassword Secret.1 && cosyses --applicationName SQLServer --applicationScript create-database.sh"},
+	"app": {"imageName": "cosyses/ubuntu", "imageTag": "20.04", "containerInstall": ["cosyses DotNet 5.0", "cosyses Node.js 14.21", "cosyses Redis 6.0 --bindAddress 0.0.0.0"]}
+}`,
+	}))
+
+	expect(t, found, "Anodosys", "", true)
+	expect(t, found, "Microsoft SQL Server", "2019", true)
+	expect(t, found, ".NET", "5.0", true)
+	expect(t, found, "Node.js", "14.21", true)
+	expect(t, found, "Redis", "6.0", true)
+	expect(t, found, "Ubuntu", "20.04", true)
+
+	if quote := found["Anodosys"].Quote; !strings.HasPrefix(quote, `"system": {"serverNames"`) {
+		t.Errorf("Anodosys's quote: %q", quote)
+	}
+
+	for _, term := range found {
+		if strings.Contains(term.Quote, "Secret") || strings.EqualFold(term.Name, "Cosyses") {
+			t.Errorf("a password was quoted or Cosyses taken for a product: %+v", term)
+		}
+	}
+}
+
+func TestADotNetProjectGivesASPNETCoreTheResolvedVersionsAndItsTestPackagesForDevelopment(t *testing.T) {
+	found := byName(t, write(t, map[string]string{
+		"src/Shop.Api/Shop.Api.csproj": `<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup><TargetFramework>net5.0</TargetFramework></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="AutoMapper.Extensions.Microsoft.DependencyInjection" Version="8.1.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="5.0.2" />
+    <PackageReference Include="StackExchange.Redis" Version="2.2.4" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="5.0.0" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="5.6.3" />
+  </ItemGroup>
+</Project>`,
+		"src/Shop.Api/obj/project.assets.json": `{"libraries": {"AutoMapper/10.1.0": {"type": "package"},
+	"AutoMapper.Extensions.Microsoft.DependencyInjection/8.1.0": {"type": "package"}, "Shop.Domain/1.0.0": {"type": "project"}}}`,
+		"tests/Shop.Tests/Shop.Tests.csproj": `<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="FluentAssertions" Version="5.10.3" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="16.8.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.4.3" />
+  </ItemGroup>
+</Project>`,
+	}))
+
+	expect(t, found, "ASP.NET Core", "5.0", false)
+	expect(t, found, "AutoMapper", "10.1.0", false)
+	expect(t, found, "Microsoft SQL Server", "", false)
+	expect(t, found, "StackExchange.Redis", "2.2.4", false)
+	expect(t, found, "Redis", "", false)
+	expect(t, found, ".NET", "5.0", false)
+	// Swashbuckle's own version is no version of Swagger.
+	expect(t, found, "Swagger", "", false)
+	expect(t, found, "FluentAssertions", "5.10.3", true)
+	expect(t, found, "xUnit.net", "", true)
+}
+
 func TestAnAdsFileThatIsNoAnodosysConfigurationGivesNothing(t *testing.T) {
 	found := byName(t, write(t, map[string]string{
 		"ads.json": `{"slots": [{"id": "top", "size": "728x90"}]}`,
