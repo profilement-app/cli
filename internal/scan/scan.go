@@ -250,7 +250,8 @@ func merge(terms []Term) []Term {
 			continue
 		}
 
-		if kept.Version == "" {
+		// A missing version is filled, and a release made exact ("6.3" by "6.3.30"; never "6.3" by "6.4").
+		if kept.Version == "" || strings.HasPrefix(term.Version, kept.Version+".") {
 			kept.Version = term.Version
 		}
 

@@ -62,7 +62,12 @@ var toolFolders = map[string]struct {
 	".circleci": {"CircleCI", true}, ".claude": {"Claude Code", true},
 	// A plugin for Claude Code is part of the product, not of its development.
 	".claude-plugin": {"Claude Code", false},
+	// Magnolia's light modules: templates, dialogs and apps in YAML and FreeMarker, without Java.
+	"light-modules": {"Magnolia light modules", false},
 }
+
+// folderProducts are the products a tool's folder also says are used (a project of light modules only is Magnolia).
+var folderProducts = map[string]string{"light-modules": "Magnolia"}
 
 // toolsByFile are the tools a file's name says are used.
 func toolsByFile(relative, name string) []Term {
@@ -85,7 +90,13 @@ func toolsByFile(relative, name string) []Term {
 // byFolder are the tools a folder's name says are used (the folder itself is not descended into for .git).
 func byFolder(_, relative, name string) []Term {
 	if tool, ok := toolFolders[name]; ok {
-		return []Term{{Name: tool.name, File: relative, Dev: tool.dev}}
+		terms := []Term{{Name: tool.name, File: relative, Dev: tool.dev}}
+
+		if product := folderProducts[name]; product != "" {
+			terms = append(terms, Term{Name: product, File: relative, Dev: tool.dev})
+		}
+
+		return terms
 	}
 
 	return nil

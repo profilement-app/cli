@@ -7,7 +7,7 @@ import (
 
 // languageFiles are the endings a language's files have (the longest ending is tried first: ".blade.php").
 var languageFiles = map[string]string{
-	".php": "PHP", ".blade.php": "Blade", ".twig": "Twig", ".js": "JavaScript", ".mjs": "JavaScript", ".cjs": "JavaScript",
+	".php": "PHP", ".blade.php": "Blade", ".twig": "Twig", ".ftl": "FreeMarker", ".js": "JavaScript", ".mjs": "JavaScript", ".cjs": "JavaScript",
 	".jsx": "React", ".ts": "TypeScript", ".tsx": "TypeScript", ".vue": "Vue.js", ".svelte": "Svelte", ".py": "Python",
 	".go": "Go", ".rb": "Ruby", ".java": "Java", ".kt": "Kotlin", ".kts": "Kotlin", ".scala": "Scala", ".cs": "C#",
 	".fs": "F#", ".vb": "Visual Basic .NET", ".rs": "Rust", ".swift": "Swift", ".m": "Objective-C", ".dart": "Dart",

@@ -16,7 +16,7 @@ var anodosysServices = map[string][]string{
 	"valkey": {"Valkey"}, "memcached": {"Memcached"}, "elasticsearch": {"Elasticsearch"}, "opensearch": {"OpenSearch"},
 	"solr": {"Apache Solr"}, "rabbitmq": {"RabbitMQ"}, "nginx": {"nginx"}, "apache": {"Apache HTTP Server"},
 	"varnish": {"Varnish"}, "nodejs": {"Node.js"}, "mailcatcher": {"MailCatcher"}, "mailpit": {"Mailpit"},
-	"mailhog": {"MailHog"}, "fpm": {"PHP", "PHP-FPM"}, "cli": {"PHP"},
+	"mailhog": {"MailHog"}, "fpm": {"PHP", "PHP-FPM"}, "cli": {"PHP"}, "magnolia": {"Magnolia"},
 }
 
 var anodosysRequire = regexp.MustCompile(`^\{\{\{\w+\}\}\}/(.+)/([^/]+)\.json$`)

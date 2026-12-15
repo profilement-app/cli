@@ -599,6 +599,46 @@ func TestAnAnodosysConfigurationGivesItsServicesAndImages(t *testing.T) {
 	}
 }
 
+func TestAMagnoliaProjectGivesMagnoliaWithItsBundlesVersionNotItsOwnModules(t *testing.T) {
+	found := byName(t, write(t, map[string]string{
+		"ads.json": `{"require": ["{{{cms}}}/magnolia/development.json", "{{{cms}}}/magnolia/6.3.json"], "extensions": {"cms": "^1.2"}}`,
+		"java/pom.xml": `<project>
+  <groupId>com.example.site</groupId>
+  <artifactId>site</artifactId>
+  <version>1.0-SNAPSHOT</version>
+  <properties><magnolia.version>6.3.30</magnolia.version><maven.compiler.release>17</maven.compiler.release></properties>
+  <modules><module>site-module</module></modules>
+  <dependencyManagement><dependencies><dependency>
+    <groupId>info.magnolia.bundle</groupId><artifactId>magnolia-bundle-parent</artifactId>
+    <version>${magnolia.version}</version><type>pom</type><scope>import</scope>
+  </dependency></dependencies></dependencyManagement>
+</project>`,
+		"java/site-module/pom.xml": `<project>
+  <parent><groupId>com.example.site</groupId><artifactId>site</artifactId><version>1.0-SNAPSHOT</version></parent>
+  <artifactId>site-module</artifactId>
+  <dependencies>
+    <dependency><groupId>info.magnolia</groupId><artifactId>magnolia-core</artifactId><scope>provided</scope></dependency>
+    <dependency><groupId>info.magnolia.ui</groupId><artifactId>magnolia-ui-framework</artifactId><version>6.3.5</version></dependency>
+    <dependency><groupId>com.example.site</groupId><artifactId>site-common</artifactId><version>1.0-SNAPSHOT</version></dependency>
+  </dependencies>
+</project>`,
+		"light-modules/site-lm/templates/pages/main.ftl":        "<html>[@cms.area name=\"main\"/]</html>",
+		"light-modules/site-lm/templates/components/text.ftl":   "${content.text!}",
+		"light-modules/site-lm/templates/components/teaser.ftl": "${content.title!}",
+	}))
+
+	expect(t, found, "Magnolia", "6.3.30", false)
+	expect(t, found, "Java", "17", false)
+	expect(t, found, "FreeMarker", "", false)
+	expect(t, found, "Magnolia light modules", "", false)
+
+	for _, own := range []string{"site", "site-module", "site-common"} {
+		if term, ok := found[own]; ok {
+			t.Errorf("the project's own module was taken for a product: %+v", term)
+		}
+	}
+}
+
 func TestAnAdsFileThatIsNoAnodosysConfigurationGivesNothing(t *testing.T) {
 	found := byName(t, write(t, map[string]string{
 		"ads.json": `{"slots": [{"id": "top", "size": "728x90"}]}`,

@@ -115,6 +115,8 @@ var knownNames = map[string]map[string]string{
 		"org.junit:*": "JUnit", "org.junit.platform:*": "JUnit", "io.ktor:*": "Ktor", "org.jetbrains.kotlin:*": "Kotlin",
 		"org.jetbrains.kotlinx:kotlinx-coroutines-*": "Kotlin Coroutines", "org.jetbrains.kotlinx:kotlinx-serialization-*": "kotlinx.serialization",
 		"com.zaxxer:hikaricp": "HikariCP", "org.jooq:*": "jOOQ", "com.squareup.okhttp3:*": "OkHttp", "org.jsoup:jsoup": "jsoup",
+		// Magnolia's bundle gives the platform's version (its modules have versions of their own, otherVersions).
+		"info.magnolia.bundle:magnolia-bundle-parent": "Magnolia", "info.magnolia*": "Magnolia",
 	},
 	"gradle-plugin": {
 		"org.springframework.boot": "Spring Boot", "org.jetbrains.kotlin.jvm": "Kotlin", "com.android.application": "Android",
@@ -167,7 +169,7 @@ var addOns = map[string]bool{
 // otherVersions are families whose packages have version numbers of their own (doctrine/doctrine-bundle 2.19 beside
 // doctrine/orm 3.7, phpstan/extension-installer 1.4 beside phpstan/phpstan 2.1, symfony/polyfill-mbstring 1.33 beside
 // Symfony 7): only a package knownNames names exactly gives the product's version.
-var otherVersions = []string{"doctrine/", "akeneo/", "phpstan/", "phpdocumentor/", "league/flysystem", "sentry/", "pimcore/", "spryker/", "oro/", "symfony/polyfill", "guzzlehttp/", "php-http/", "@tailwindcss/", "@fortawesome/", "magento/", "community-engineering/", "allure-framework/", "codeception/", "yajra/", "socialiteproviders/", "@types/", "@elastic/", "org.mariadb.jdbc:"}
+var otherVersions = []string{"doctrine/", "akeneo/", "phpstan/", "phpdocumentor/", "league/flysystem", "sentry/", "pimcore/", "spryker/", "oro/", "symfony/polyfill", "guzzlehttp/", "php-http/", "@tailwindcss/", "@fortawesome/", "magento/", "community-engineering/", "allure-framework/", "codeception/", "yajra/", "socialiteproviders/", "@types/", "@elastic/", "org.mariadb.jdbc:", "info.magnolia"}
 
 // versionless says a package's version is not its product's (addOns, otherVersions).
 func versionless(pkg string) bool {

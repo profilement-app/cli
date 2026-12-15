@@ -652,16 +652,52 @@ func maven(path, relative string) []Term {
 	}
 
 	properties := mavenPropertiesOf(content)
+	own := mavenOwnGroup(path, content)
+	ownGroup := func(body string) bool {
+		match := mavenGroup.FindStringSubmatch(body)
 
-	if parent := mavenParent.FindStringSubmatch(content); parent != nil {
+		return own != "" && match != nil && strings.EqualFold(match[1], own)
+	}
+
+	// The project's own parent and modules are no products it uses.
+	if parent := mavenParent.FindStringSubmatch(content); parent != nil && !ownGroup(parent[1]) {
 		terms = append(terms, mavenTerms(parent[1], relative, properties)...)
 	}
 
 	for _, dependency := range mavenDependency.FindAllStringSubmatch(content, -1) {
-		terms = append(terms, mavenTerms(dependency[1], relative, properties)...)
+		if !ownGroup(dependency[1]) {
+			terms = append(terms, mavenTerms(dependency[1], relative, properties)...)
+		}
 	}
 
 	return terms
+}
+
+// mavenOwnBlocks are the parts of a pom naming other projects: its parent, dependencies and plugins.
+var mavenOwnBlocks = regexp.MustCompile(`(?s)<parent>.*?</parent>|<dependencies>.*?</dependencies>|<dependencyManagement>.*?</dependencyManagement>|<build>.*?</build>|<profiles>.*?</profiles>|<reporting>.*?</reporting>`)
+
+// mavenOwnGroup is the project's own groupId: the pom's, else its parent's when the parent's pom lies in the folder
+// above (a module of the project inherits it); empty when neither is known.
+func mavenOwnGroup(path, content string) string {
+	if match := mavenGroup.FindStringSubmatch(mavenOwnBlocks.ReplaceAllString(content, "")); match != nil {
+		return match[1]
+	}
+
+	parent := mavenParent.FindStringSubmatch(content)
+
+	if parent == nil {
+		return ""
+	}
+
+	group, artifact := mavenGroup.FindStringSubmatch(parent[1]), mavenArtifact.FindStringSubmatch(parent[1])
+	above := readFile(filepath.Join(filepath.Dir(filepath.Dir(path)), "pom.xml"))
+	aboveArtifact := mavenArtifact.FindStringSubmatch(mavenOwnBlocks.ReplaceAllString(above, ""))
+
+	if group == nil || artifact == nil || aboveArtifact == nil || aboveArtifact[1] != artifact[1] {
+		return ""
+	}
+
+	return group[1]
 }
 
 // mavenTerms are a dependency's product and those it brings besides (alsoNames); a version given by a property is
