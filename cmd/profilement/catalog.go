@@ -486,13 +486,32 @@ func metTimes(count int) string {
 	return fmt.Sprintf("met %d times", count)
 }
 
-// suggestionsCommand lists the company's list of terms and what became of them.
+// suggestionsCommand lists the company's list of terms and what became of them: by default the terms the CLI
+// suggested, since the list also holds every term of the company's job ads (more than 100,000 of them).
 func suggestionsCommand(arguments []string, out io.Writer) error {
 	flags := flag.NewFlagSet("suggestions", flag.ContinueOnError)
 	asJSON := flags.Bool("json", false, "print the list as JSON")
+	state := flags.String("state", "", "only the terms in this state: "+strings.Join(api.ListStates, ", "))
+	source := flags.String("source", "cli", "only the terms from this source: "+strings.Join(api.SuggestionSources, ", ")+
+		"; all for every source")
+	limit := flags.Int("limit", 0, "at most this many terms, the latest first (Profilement's default 5000, at most 20000)")
 
 	if err := parseInterspersed(flags, arguments); err != nil {
 		return err
+	}
+
+	if *state != "" && !slices.Contains(api.ListStates, *state) {
+		return fmt.Errorf("--state is one of %s", strings.Join(api.ListStates, ", "))
+	}
+
+	if *source == "all" {
+		*source = ""
+	} else if !slices.Contains(api.SuggestionSources, *source) {
+		return fmt.Errorf("--source is one of %s or all", strings.Join(api.SuggestionSources, ", "))
+	}
+
+	if *limit < 0 {
+		return fmt.Errorf("--limit is a number of terms")
 	}
 
 	settings, err := signedIn()
@@ -501,7 +520,7 @@ func suggestionsCommand(arguments []string, out io.Writer) error {
 		return err
 	}
 
-	listed, err := client(settings).Suggestions()
+	listed, err := client(settings).Suggestions(api.ListFilter{State: *state, Source: *source, Limit: *limit})
 
 	if err != nil {
 		return err
@@ -511,15 +530,26 @@ func suggestionsCommand(arguments []string, out io.Writer) error {
 		return printJSON(out, listed)
 	}
 
-	if len(listed) == 0 {
-		fmt.Fprintln(out, "The company's list of terms is empty.")
+	from := "from every source"
+
+	if *source != "" {
+		from = "from " + *source
+	}
+
+	if listed.Counts != nil {
+		fmt.Fprintf(out, "The company's terms %s: %d open, %d accepted, %d declined.\n", from,
+			listed.Counts["open"], listed.Counts["accepted"], listed.Counts["declined"])
+	}
+
+	if len(listed.Terms) == 0 {
+		fmt.Fprintln(out, "No term of the company's list fits.")
 
 		return nil
 	}
 
-	fmt.Fprintf(out, "The company's list of terms (%d, the latest first):\n", len(listed))
+	fmt.Fprintf(out, "The company's list of terms (%d, the latest first):\n", len(listed.Terms))
 
-	for _, term := range listed {
+	for _, term := range listed.Terms {
 		line := fmt.Sprintf("  %-8s %s (%s, %s)", term.State, term.Name, kindLabel(term.Kind), metTimes(term.Count))
 
 		switch {

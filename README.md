@@ -87,7 +87,10 @@ against `SHA256SUMS`, and put `profilement` on your `PATH`.
    `config-file`, `command` …), and the package's own description and homepage where its lock file or installed
    manifest (`composer.lock`, `node_modules`) gives them. `profilement scan --json` shows the same details.
    `profilement suggestions` lists the company's terms and what became of them (open, accepted with the entry it
-   became, declined with the reason).
+   became, declined with the reason), the latest first, with the counts per state. By default it lists the terms the
+   CLI suggested, since the list also holds every term of the company's job ads; `--source job|suggestion|catalog|all`
+   picks others, `--state open|accepted|declined` one state, and `--limit N` at most N terms (Profilement's default
+   5000, at most 20000). `--json` prints `{"counts": {"open", "accepted", "declined"}, "terms": […]}`.
 
    Names and packages that say nothing about a project, such as a label of your own, can be left out of every scan:
    `profilement exclude NAME…` (case ignored; `acme/*` for every package of the vendor acme), `--remove NAME…` to

@@ -68,12 +68,37 @@ func TestTheCompanysListIsReadBeyondTenMegabytesAndAnAnswerTooLargeSaysSoInstead
 	})
 	client := New(server.URL, "1|pfm_secret", "profilement-cli/test")
 
-	if listed, err := client.Suggestions(); err != nil || len(listed) != 12_000 {
-		t.Errorf("a list of %d MB: %d terms, %v", len(list)>>20, len(listed), err)
+	if listed, err := client.Suggestions(ListFilter{}); err != nil || len(listed.Terms) != 12_000 {
+		t.Errorf("a list of %d MB: %d terms, %v", len(list)>>20, len(listed.Terms), err)
 	}
 
 	if _, err := client.Me(); err == nil || !strings.Contains(err.Error(), "larger than 10 MB") {
 		t.Errorf("an answer over the limit: %v", err)
+	}
+}
+
+func TestTheCompanysListIsAskedForByStateSourceAndLimitAndCarriesTheCounts(t *testing.T) {
+	var asked []string
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		asked = append(asked, request.URL.RawQuery)
+		_, _ = writer.Write([]byte(`{"counts": {"open": 14, "accepted": 101, "declined": 52},
+			"terms": [{"code": "t1", "kind": "skill", "name": "Quux", "state": "open"}]}`))
+	}))
+	t.Cleanup(server.Close)
+	client := New(server.URL, "1|pfm_secret", "profilement-cli/test")
+
+	listed, err := client.Suggestions(ListFilter{State: "open", Source: "cli", Limit: 200})
+
+	if err != nil || len(listed.Terms) != 1 || listed.Counts["accepted"] != 101 {
+		t.Fatalf("%+v, %v", listed, err)
+	}
+
+	if _, err := client.Suggestions(ListFilter{}); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(asked) != 2 || asked[0] != "limit=200&source=cli&state=open" || asked[1] != "" {
+		t.Errorf("asked with %q", asked)
 	}
 }
 

@@ -34,6 +34,8 @@ type profilement struct {
 	// suggestions are the terms suggested, sources where they came from.
 	suggestions []api.Suggestion
 	sources     []api.SuggestionSource
+	// listQueries are the queries the company's list was read with.
+	listQueries []string
 }
 
 func newProfilement(t *testing.T) *profilement {
@@ -91,7 +93,8 @@ func newProfilement(t *testing.T) *profilement {
 				{"kind": "industry", "level": "industry", "code": "retail", "parent": "trade", "name": "Retail", "translations": {"de": "Einzelhandel"}}]}`))
 		case "/api/v1/catalog/suggestions":
 			if request.Method == http.MethodGet {
-				_, _ = writer.Write([]byte(`{"terms": [
+				fake.listQueries = append(fake.listQueries, request.URL.RawQuery)
+				_, _ = writer.Write([]byte(`{"counts": {"open": 1, "accepted": 1, "declined": 1}, "terms": [
 					{"code": "t2", "kind": "skill", "name": "Quuxware", "count": 3, "state": "open", "status": "open"},
 					{"code": "t1", "kind": "skill", "name": "Frobnicator", "count": 1, "state": "accepted", "entry": "skill:skill:frob", "entryName": "Frob"},
 					{"code": "t0", "kind": "role", "name": "Chief Wizard", "count": 1, "state": "declined", "reason": "a title, no role"}]}`))
@@ -973,10 +976,26 @@ func TestSuggestOffersTermsForTheCompanysListAndSaysWhatBecameOfThem(t *testing.
 		t.Fatal(err)
 	}
 
-	for _, want := range []string{"(3, the latest first)", "open     Quuxware (skill, met 3 times)", "accepted Frobnicator (skill, met once) → Frob",
+	for _, want := range []string{"terms from cli: 1 open, 1 accepted, 1 declined", "(3, the latest first)",
+		"open     Quuxware (skill, met 3 times)", "accepted Frobnicator (skill, met once) → Frob",
 		"declined Chief Wizard (role, met once): a title, no role"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("suggestions lacks %q:\n%s", want, out)
+		}
+	}
+
+	// The CLI's own terms by default, since the list holds every term of the company's job ads too.
+	if _, err := execute("", "suggestions", "--source", "all", "--state", "open", "--limit", "50"); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(fake.listQueries) != 2 || fake.listQueries[0] != "source=cli" || fake.listQueries[1] != "limit=50&state=open" {
+		t.Errorf("the list was read with %q", fake.listQueries)
+	}
+
+	for _, wrong := range [][]string{{"--state", "pending"}, {"--source", "web"}, {"--limit", "-1"}} {
+		if _, err := execute("", append([]string{"suggestions"}, wrong...)...); err == nil {
+			t.Errorf("suggestions %v was accepted", wrong)
 		}
 	}
 }

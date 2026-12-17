@@ -49,7 +49,10 @@ Usage:
                       [--label TEXT] [--json]        folder's scan finds and the catalog does not know, each with the
                                                      line naming it, file, package, version, ecosystem, how it was
                                                      found, description and homepage)
-  profilement suggestions [--json]                   your company's list of terms and what became of them
+  profilement suggestions [--state STATE] [--json]   your company's list of terms and what became of them, the latest
+                          [--source SOURCE] [--limit N] first, with the counts per state (--state: open, accepted,
+                                                     declined; --source: cli (default), job, suggestion, catalog or
+                                                     all; --limit: Profilement's default 5000, at most 20000)
   profilement exclude [NAME…] [--remove] [--json]    names and packages scans leave out (your own labels; "acme/*":
                                                      every package of acme); kept on this computer, never sent
   profilement add [FOLDER] [--name NAME]             propose a new project

@@ -3,6 +3,8 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -335,18 +337,58 @@ func fitContexts(contexts []string) []string {
 	return kept
 }
 
-// Suggestions is the company's list of terms, the latest first.
-func (client *Client) Suggestions() ([]ListedTerm, error) {
-	var answer struct {
-		Terms []ListedTerm `json:"terms"`
+// ListFilter picks terms of the company's list: by state (open, accepted, declined), by source (cli, job,
+// suggestion, catalog) and at most Limit of them (the server's default is 5000, its most 20000). Empty values
+// leave the choice to the server.
+type ListFilter struct {
+	State  string
+	Source string
+	Limit  int
+}
+
+// ListStates are the states a term of the company's list can be in, and SuggestionSources where its terms come
+// from: the CLI, job ads, suggestions in Profilement and the catalog.
+var (
+	ListStates        = []string{"open", "accepted", "declined"}
+	SuggestionSources = []string{"cli", "job", "suggestion", "catalog"}
+)
+
+// TermList is a part of the company's list of terms, the latest first, with the counts per state of all its
+// terms from the same source.
+type TermList struct {
+	Counts map[string]int `json:"counts"`
+	Terms  []ListedTerm   `json:"terms"`
+}
+
+// Suggestions is the part of the company's list of terms the filter picks, the latest first.
+func (client *Client) Suggestions(filter ListFilter) (TermList, error) {
+	var answer TermList
+	query := url.Values{}
+
+	if filter.State != "" {
+		query.Set("state", filter.State)
 	}
 
-	// The company's list holds every term of its job ads and projects (beyond 10 MB at 20,000 terms).
-	if err := client.doWithin(http.MethodGet, "/api/v1/catalog/suggestions", nil, &answer, 256<<20); err != nil {
-		return nil, err
+	if filter.Source != "" {
+		query.Set("source", filter.Source)
 	}
 
-	return answer.Terms, nil
+	if filter.Limit > 0 {
+		query.Set("limit", strconv.Itoa(filter.Limit))
+	}
+
+	path := "/api/v1/catalog/suggestions"
+
+	if len(query) > 0 {
+		path += "?" + query.Encode()
+	}
+
+	// The company's list holds every term of its job ads and projects: 20,000 terms are beyond 10 MB.
+	if err := client.doWithin(http.MethodGet, path, nil, &answer, 256<<20); err != nil {
+		return TermList{}, err
+	}
+
+	return answer, nil
 }
 
 // levels are each kind's levels, top first: an entry's parent is on the level above its own.

@@ -151,5 +151,6 @@ profilement suggest --extra /tmp/profilement-suggest.json --scan . --json
 ecosystem, how it was found, and its package's description and homepage; a term in the file may carry the same keys:
 `quote`, `file`, `package`, `version`, `dev`, `ecosystem`, `found_by`, `description`, `url`.) Each answer's `result` is `created`, `suggested` (listed
 already, met once more), `known` (the catalog knows it after all: `entry`), `excluded` (left out: `reason`) or
-`refused`. Tell the user briefly what was added. `profilement suggestions --json` lists the company's terms and what
-became of them: do not suggest a `declined` one again.
+`refused`. Tell the user briefly what was added. `profilement suggestions --json` lists the terms the CLI suggested
+and what became of them (`{"counts": {…}, "terms": […]}`; `--source all` for every source, `--state declined` for one
+state): do not suggest a `declined` one again.
