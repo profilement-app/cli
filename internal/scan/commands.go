@@ -38,7 +38,7 @@ func isShellScript(lower string) bool {
 	return strings.HasSuffix(lower, ".sh") || strings.HasSuffix(lower, ".bash")
 }
 
-// scriptTools are the programs a script runs. dev marks them as development tools (a justfile's or Makefile's).
+// scriptTools are the programs a script runs and what it installs with Cosyses. dev marks them as development tools (a justfile's or Makefile's).
 func scriptTools(path, relative string, dev bool) []Term {
 	var lines []string
 
@@ -48,10 +48,11 @@ func scriptTools(path, relative string, dev bool) []Term {
 		}
 	}
 
+	code := strings.Join(lines, "\n")
 	seen := map[string]bool{}
 	var terms []Term
 
-	for _, match := range commandPattern.FindAllStringSubmatch(strings.Join(lines, "\n"), -1) {
+	for _, match := range commandPattern.FindAllStringSubmatch(code, -1) {
 		name := scriptCommands[match[1]]
 
 		if !seen[name] {
@@ -60,5 +61,6 @@ func scriptTools(path, relative string, dev bool) []Term {
 		}
 	}
 
-	return terms
+	// A container's setup script installs its software with Cosyses ("cosyses Python 3.14").
+	return append(terms, cosysesCalls(code, relative, dev)...)
 }

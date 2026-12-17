@@ -139,33 +139,44 @@ func cosysesInstalls(raw json.RawMessage, relative string) []Term {
 	var terms []Term
 
 	for _, command := range commands {
-		for _, match := range cosysesCall.FindAllStringSubmatch(command, -1) {
-			application := strings.ToLower(match[1])
-			names := cosysesApplications[application]
+		terms = append(terms, cosysesCalls(command, relative, true)...)
+	}
 
-			if names == nil {
-				names = anodosysServices[application]
-			}
+	return terms
+}
 
-			version := match[2]
+// cosysesCalls are the products the Cosyses calls in a text install (a container's command, or a shell script a
+// container or image runs on setup: "cosyses Python 3.14"), with their versions, and the model family a call
+// downloads. dev marks them as development terms.
+func cosysesCalls(text, relative string, dev bool) []Term {
+	var terms []Term
 
-			if cosysesVersionless[application] {
-				version = ""
-			}
+	for _, match := range cosysesCall.FindAllStringSubmatch(text, -1) {
+		application := strings.ToLower(match[1])
+		names := cosysesApplications[application]
 
-			for _, name := range names {
-				terms = append(terms, Term{Name: name, Version: version, File: relative, Dev: true})
-			}
-
-			for _, name := range cosysesScripts[application+"/"+strings.ToLower(match[3])] {
-				terms = append(terms, Term{Name: name, File: relative, Dev: true})
-			}
+		if names == nil {
+			names = anodosysServices[application]
 		}
 
-		for _, match := range huggingFaceModel.FindAllStringSubmatch(command, -1) {
-			if family, ok := modelFamilies[strings.ToLower(match[1])]; ok {
-				terms = append(terms, Term{Name: family, File: relative, Dev: true})
-			}
+		version := match[2]
+
+		if cosysesVersionless[application] {
+			version = ""
+		}
+
+		for _, name := range names {
+			terms = append(terms, Term{Name: name, Version: version, File: relative, Dev: dev})
+		}
+
+		for _, name := range cosysesScripts[application+"/"+strings.ToLower(match[3])] {
+			terms = append(terms, Term{Name: name, File: relative, Dev: dev})
+		}
+	}
+
+	for _, match := range huggingFaceModel.FindAllStringSubmatch(text, -1) {
+		if family, ok := modelFamilies[strings.ToLower(match[1])]; ok {
+			terms = append(terms, Term{Name: family, File: relative, Dev: dev})
 		}
 	}
 

@@ -688,6 +688,21 @@ func TestAnAnodosysContainerGivesWhatAnApplicationsScriptInstallsAndTheModelFami
 	expect(t, found, "Java", "25", true)
 }
 
+func TestASetupScriptGivesWhatItInstallsWithCosysesButNotWhatACommentNames(t *testing.T) {
+	found := byName(t, write(t, map[string]string{
+		"ads.json": `{"app": {"imageName": "cosyses/ubuntu", "imageTag": "26.04",
+	"containerInstallDockerScript": "{configPath}/docker/install.sh"}}`,
+		"docker/install.sh": "#!/bin/bash -e\n# Once: cosyses Redis 7.0\ncosyses Python 3.14\npython3 -m venv /opt/venv\n",
+		"manage.py":         "print('hello')\n",
+	}))
+
+	expect(t, found, "Python", "3.14", false)
+
+	if _, ok := found["Redis"]; ok {
+		t.Errorf("a Cosyses call in a comment was taken: %+v", found["Redis"])
+	}
+}
+
 func TestQuarkussLangChain4jExtensionGivesLangChain4jAndTheAPIItTalksToWithoutItsOwnVersion(t *testing.T) {
 	found := byName(t, write(t, map[string]string{
 		"pom.xml": `<project><groupId>app.contracts</groupId><artifactId>contracts</artifactId>

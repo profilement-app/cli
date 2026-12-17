@@ -98,6 +98,7 @@ var knownNames = map[string]map[string]string{
 		"djangorestframework": "Django REST framework", "alembic": "Alembic", "gunicorn": "Gunicorn", "uvicorn": "Uvicorn",
 		"black": "Black", "ruff": "Ruff", "mypy": "mypy", "flake8": "Flake8", "airflow": "Apache Airflow",
 		"apache-airflow": "Apache Airflow", "pyspark": "Apache Spark", "streamlit": "Streamlit", "polars": "Polars",
+		"whitenoise": "WhiteNoise", "reportlab": "ReportLab", "pypdf": "PyPDF",
 	},
 	"go": {
 		"github.com/gin-gonic/gin": "Gin", "github.com/labstack/echo/*": "Echo", "gorm.io/gorm": "GORM",

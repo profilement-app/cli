@@ -13,7 +13,8 @@ Dockerfiles and Compose files, DDEV's configuration (PHP, Node.js, web server, d
 `ads.json` (the services its development containers require through an extension or install with Cosyses, such as
 pgvector by PostgreSQL's script, the language model family a container downloads, their images), the configuration
 files of tools (PHPStan, ESLint, Vite, GitHub Actions, GitLab CI, a `justfile` …), the programs shell scripts,
-justfiles and Makefiles run (`docker`, `kubectl`, `rsync`, `mysqldump` …), the libraries and services
+justfiles and Makefiles run (`docker`, `kubectl`, `rsync`, `mysqldump` …) and what they install with Cosyses
+(`cosyses Python 3.14` in a container's setup script), the libraries and services
 templates load from CDNs (jsDelivr, unpkg, cdnjs, Tailwind's Play CDN, Stripe.js …), and which languages the
 project's files are written in. From Composer also the PHP extensions that name a product (`ext-pdo_odbc`: ODBC), and
 the packages the project does not require itself but its own code imports (Guzzle, Monolog, the PSR interfaces),
