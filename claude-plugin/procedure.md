@@ -110,6 +110,11 @@ numbered, `suggested` for a ticket's or a scope's. Show the user a short list (n
 topics the suggested ones and the newest) and ask which become tasks in Profilement — the suggested ones, all, none, or
 numbers. Only their titles, dates and commit counts are sent. Without a repository, skip this.
 
+When the user wants tasks the history does not name (such as a summary of what the project does), write them as
+`[{"title": "Checkout with three payment providers"}]` (`started_on` and `ended_on`, `YYYY-MM-DD`, only when known) into a file
+**outside the project**, show them to the user, and add `--tasks <file>` to the command of step 6; `--topics none`
+leaves the Git topics out.
+
 ## 5. The project
 
 - **add**: ask for the new project's name (offer the README's title or the folder's name). The customer is chosen on

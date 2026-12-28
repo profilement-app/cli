@@ -87,7 +87,7 @@ type Term struct {
 // Kinds are the kinds a term may have besides a skill's (empty).
 var Kinds = []string{"skill", "classification", "role", "industry"}
 
-// Task is a Git topic that becomes a task.
+// Task is a Git topic that becomes a task, or a task of a file (--tasks).
 type Task struct {
 	Title     string `json:"title"`
 	StartedOn string `json:"started_on,omitempty"`

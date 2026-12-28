@@ -501,6 +501,48 @@ func TestExtraTermsAndPresetTopicsSendWithoutQuestions(t *testing.T) {
 	}
 }
 
+func TestTasksOfAFileAreSentAndCheckedFirst(t *testing.T) {
+	isolated(t)
+	fake := newProfilement(t)
+	signedInTo(t, fake)
+	folder := project(t)
+	file := filepath.Join(t.TempDir(), "tasks.json")
+	write := func(content string) {
+		if err := os.WriteFile(file, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	write(`[{"title": " Checkout "}, {"title": "Search", "started_on": "2026-01-15", "ended_on": "2026-02-01"}]`)
+	out, err := execute("", "add", folder, "--name", "Shop", "--tasks", file, "--yes")
+
+	if err != nil || len(fake.proposals) != 1 {
+		t.Fatalf("add: %q, %v", out, err)
+	}
+
+	tasks := fake.proposals[0].Tasks
+
+	if len(tasks) != 2 || tasks[0] != (api.Task{Title: "Checkout"}) || tasks[1] != (api.Task{Title: "Search", StartedOn: "2026-01-15", EndedOn: "2026-02-01"}) {
+		t.Errorf("tasks %+v", tasks)
+	}
+
+	for content, message := range map[string]string{
+		`{"title": "Checkout"}`:                          "no JSON list of tasks",
+		`[{"title": " "}]`:                               "task 1 has no title",
+		`[{"title": "Search", "started_on": "15.1.26"}]`: "YYYY-MM-DD",
+	} {
+		write(content)
+
+		if _, err := execute("", "add", folder, "--name", "Shop", "--tasks", file, "--yes"); err == nil || !strings.Contains(err.Error(), message) {
+			t.Errorf("%s: %v", content, err)
+		}
+	}
+
+	if len(fake.proposals) != 1 {
+		t.Errorf("a wrong file was sent: %d proposals", len(fake.proposals))
+	}
+}
+
 func TestKindsAndTheDescriptionAreSentAndCanBeLeftOut(t *testing.T) {
 	isolated(t)
 	fake := newProfilement(t)

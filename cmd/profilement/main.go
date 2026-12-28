@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/profilement-app/cli/internal/api"
 	"github.com/profilement-app/cli/internal/config"
@@ -63,6 +64,8 @@ Options of add and update:
   --no-git           send no Git topics
   --author EMAIL     whose commits become topics (default: git config user.email)
   --topics LIST      the topics to send without asking: numbers like 1,3-5, "all", "none", "suggested"
+  --tasks FILE       more tasks to send, a JSON list like [{"title": "Checkout", "started_on": "2026-01-15", "ended_on": ""}]
+                     (the dates may be left out), beside the Git topics chosen
   --extra FILE       more terms to send, a JSON list like [{"name": "Stripe", "version": "", "file": "config/services.php"}];
                      "kind": "classification", "role" or "industry" for what is no skill
   --description FILE send this text as the project's description instead of the collected one
@@ -550,6 +553,37 @@ func askedFile(path string) ([]api.Asked, error) {
 	return kept, nil
 }
 
+// fileTasks reads the tasks of --tasks: a JSON list of titles with their dates, which may be left out.
+func fileTasks(path string) ([]api.Task, error) {
+	content, err := os.ReadFile(path)
+
+	if err != nil {
+		return nil, err
+	}
+
+	var tasks []api.Task
+
+	if err := json.Unmarshal(content, &tasks); err != nil {
+		return nil, fmt.Errorf("%s is no JSON list of tasks: %w", path, err)
+	}
+
+	for index := range tasks {
+		task := &tasks[index]
+
+		if task.Title = truncate(strings.TrimSpace(task.Title), 255); task.Title == "" {
+			return nil, fmt.Errorf("%s: task %d has no title", path, index+1)
+		}
+
+		for _, date := range []string{task.StartedOn, task.EndedOn} {
+			if _, err := time.Parse(time.DateOnly, date); date != "" && err != nil {
+				return nil, fmt.Errorf("%s: %q has the date %q (use YYYY-MM-DD)", path, task.Title, date)
+			}
+		}
+	}
+
+	return tasks, nil
+}
+
 // withExtra adds the extra terms the scan did not find (by kind and name, case aside; a found term keeps its own data).
 func withExtra(terms, extra []api.Term) []api.Term {
 	known := map[string]bool{}
@@ -728,6 +762,7 @@ func send(command string, arguments []string, ask *prompt.Prompter, out io.Write
 	noGit := flags.Bool("no-git", false, "send no Git topics")
 	author := flags.String("author", "", "whose commits become topics")
 	topicsChoice := flags.String("topics", "", "the topics to send without asking")
+	tasksFile := flags.String("tasks", "", "a JSON file with more tasks")
 	extraFile := flags.String("extra", "", "a JSON file with more terms")
 	descriptionFile := flags.String("description", "", "a text file to send as the project's description")
 	noDescription := flags.Bool("no-description", false, "send no description")
@@ -750,6 +785,14 @@ func send(command string, arguments []string, ask *prompt.Prompter, out io.Write
 
 	if *extraFile != "" {
 		if extra, err = extraTerms(*extraFile); err != nil {
+			return err
+		}
+	}
+
+	var tasks []api.Task
+
+	if *tasksFile != "" {
+		if tasks, err = fileTasks(*tasksFile); err != nil {
 			return err
 		}
 	}
@@ -825,11 +868,20 @@ func send(command string, arguments []string, ask *prompt.Prompter, out io.Write
 		}
 	}
 
+	if len(tasks) > 0 {
+		proposal.Tasks = append(proposal.Tasks, tasks...)
+		fmt.Fprintf(out, "\n%d tasks from %s:\n", len(tasks), *tasksFile)
+
+		for _, task := range tasks {
+			fmt.Fprintln(out, "  "+task.Title)
+		}
+	}
+
 	if !*yes {
-		what := fmt.Sprintf("%d terms and %d topics", len(proposal.Terms), len(proposal.Tasks))
+		what := fmt.Sprintf("%d terms and %d tasks", len(proposal.Terms), len(proposal.Tasks))
 
 		if proposal.Description != "" {
-			what = fmt.Sprintf("%d terms, %d topics and the description", len(proposal.Terms), len(proposal.Tasks))
+			what = fmt.Sprintf("%d terms, %d tasks and the description", len(proposal.Terms), len(proposal.Tasks))
 		}
 
 		confirmed, err := ask.Confirm(fmt.Sprintf("\nSend %s to %s?", what, settings.Server), true)

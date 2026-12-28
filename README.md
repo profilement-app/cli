@@ -43,10 +43,10 @@ roles, industries and skills in it and offers them on the review page. `profilem
 
 ## Install
 
-With [Cosyses](https://www.cosyses.app) (once released):
+With [Cosyses](https://www.cosyses.app):
 
 ```
-cosyses Profilement-CLI 0.1
+cosyses Profilement-CLI 1.1
 ```
 
 Or download the archive for your system from the [releases](https://github.com/profilement-app/cli/releases), check it
@@ -104,7 +104,8 @@ against `SHA256SUMS`, and put `profilement` on your `PATH`.
 4. Open the printed review page, tick what applies, and apply it.
 
 Options of `add` and `update`: `--name NAME` (add), `--project CODE` (update), `--no-git`, `--author EMAIL`,
-`--topics LIST` (the topics without asking: `1,3-5`, `all`, `none`, `suggested`), `--extra FILE` (more terms, a JSON
+`--topics LIST` (the topics without asking: `1,3-5`, `all`, `none`, `suggested`), `--tasks FILE` (more tasks beside the
+topics, a JSON list of `{"title", "started_on", "ended_on"}`; the dates, `YYYY-MM-DD`, may be left out), `--extra FILE` (more terms, a JSON
 list of `{"name", "version", "file", "dev", "kind"}`; `kind` is `skill` (the default), `classification` (a kind of
 project), `role` (your role in it) or `industry` (the customer's)), `--description FILE`, `--no-description`,
 `--claude-notes` (add the notes Claude Code keeps on the folder to the description: they are working notes and may hold
