@@ -60,7 +60,7 @@ func annotated(root string, terms []Term) []Term {
 				term.Ecosystem = "docker-image"
 			case term.FoundBy == "cdn" && term.Package != "":
 				term.Ecosystem = "npm"
-			case term.FoundBy == "import":
+			case term.FoundBy == "import" && term.Package != "":
 				term.Ecosystem = "composer"
 			}
 		}

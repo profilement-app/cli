@@ -1,4 +1,5 @@
-package patterns
+// Package gitignore tells which files of a folder Git ignores.
+package gitignore
 
 import (
 	"bytes"
@@ -8,10 +9,34 @@ import (
 	"strings"
 )
 
-// withoutIgnored leaves out the files Git ignores: code a framework copies into the project (Magento's setup/ and
-// pub/, generated proxies) is not the project's own, even outside a vendor folder. Each file is asked of the
-// repository it lies in, which may be a submodule below root; without Git, or outside a repository, all are kept.
-func withoutIgnored(root string, files []string) []string {
+// Without leaves out the files Git ignores: code a framework copies into the project (Magento's setup/ and
+// pub/, generated proxies) is not the project's own, even outside a vendor folder.
+func Without(root string, files []string) []string {
+	ignored := Ignored(root, files)
+
+	if len(ignored) == 0 {
+		return files
+	}
+
+	var kept []string
+
+	for _, file := range files {
+		if !ignored[file] {
+			kept = append(kept, file)
+		}
+	}
+
+	return kept
+}
+
+// Ignored are the paths (files or folders below root) Git ignores. Each is asked of the repository it lies in, which
+// may be a submodule below root; without Git, or outside a repository, none is ignored, nor when root itself is: a
+// folder somebody names is meant.
+func Ignored(root string, files []string) map[string]bool {
+	if len(files) == 0 || exec.Command("git", "-C", root, "check-ignore", "-q", ".").Run() == nil {
+		return nil
+	}
+
 	groups := map[string][]string{}
 
 	for _, file := range files {
@@ -27,19 +52,7 @@ func withoutIgnored(root string, files []string) []string {
 		}
 	}
 
-	if len(ignored) == 0 {
-		return files
-	}
-
-	var kept []string
-
-	for _, file := range files {
-		if !ignored[file] {
-			kept = append(kept, file)
-		}
-	}
-
-	return kept
+	return ignored
 }
 
 // repositoryOf is the nearest folder at or above file's that holds a ".git" (a folder, or a submodule's file), not

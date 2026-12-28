@@ -69,8 +69,10 @@ Options of add and update:
   --extra FILE       more terms to send, a JSON list like [{"name": "Stripe", "version": "", "file": "config/services.php"}];
                      "kind": "classification", "role" or "industry" for what is no skill
   --description FILE send this text as the project's description instead of the collected one
-  --no-description   send no description (by default the manifests' description, the README and CLAUDE.md,
-                     without code blocks and secret-looking lines)
+  --no-description   send no description (by default the manifests' description and the README, without code
+                     blocks and secret-looking lines)
+  --claude-md        add the project's CLAUDE.md to the description (often internal notes: check it with
+                     "scan --description --claude-md" first)
   --claude-notes     add the notes Claude Code keeps on the folder to the description (working notes: check them
                      with "scan --description --claude-notes" first)
   --no-patterns      send no design and architecture patterns read from the PHP code (Repository, Decorator, CQRS …;
@@ -307,6 +309,7 @@ func scanCommand(arguments []string, out io.Writer) error {
 	flags := flag.NewFlagSet("scan", flag.ContinueOnError)
 	asJSON := flags.Bool("json", false, "print the terms as JSON")
 	showDescription := flags.Bool("description", false, "print the description add and update would send")
+	claudeMD := flags.Bool("claude-md", false, "with the project's CLAUDE.md")
 	claudeNotes := flags.Bool("claude-notes", false, "with the notes Claude Code keeps on the folder")
 	noPatterns := flags.Bool("no-patterns", false, "without the patterns read from the PHP code")
 	withCatalog := flags.Bool("catalog", false, "say which terms Profilement's catalog knows (asks the server)")
@@ -322,7 +325,7 @@ func scanCommand(arguments []string, out io.Writer) error {
 	}
 
 	if *showDescription {
-		description := describe.Folder(folder, notesDir(*claudeNotes))
+		description := describe.Folder(folder, notesDir(*claudeNotes), *claudeMD)
 
 		if *asJSON {
 			encoder := json.NewEncoder(out)
@@ -377,7 +380,7 @@ func scanCommand(arguments []string, out io.Writer) error {
 		printChecked(out, checked)
 	}
 
-	printDescription(out, describe.Folder(folder, notesDir(*claudeNotes)))
+	printDescription(out, describe.Folder(folder, notesDir(*claudeNotes), *claudeMD))
 
 	if gitlog.IsRepository(folder) {
 		if commits, err := gitlog.Commits(folder, gitlog.UserEmail(folder)); err == nil {
@@ -613,14 +616,14 @@ func notesDir(asked bool) string {
 }
 
 // projectDescription is what is sent as the project's description: the file given, else what the project's texts
-// say (describe.Folder; Claude Code's notes with --claude-notes), with the sources named; none with --no-description.
-func projectDescription(folder, file string, none, claudeNotes bool) (describe.Description, error) {
+// say (describe.Folder; CLAUDE.md with --claude-md, Claude Code's notes with --claude-notes), with the sources named; none with --no-description.
+func projectDescription(folder, file string, none, claudeNotes, claudeMD bool) (describe.Description, error) {
 	if none {
 		return describe.Description{}, nil
 	}
 
 	if file == "" {
-		return describe.Folder(folder, notesDir(claudeNotes)), nil
+		return describe.Folder(folder, notesDir(claudeNotes), claudeMD), nil
 	}
 
 	content, err := os.ReadFile(file)
@@ -641,7 +644,7 @@ func projectDescription(folder, file string, none, claudeNotes bool) (describe.D
 // printDescription says where the description comes from and how long it is.
 func printDescription(out io.Writer, description describe.Description) {
 	if description.Text == "" {
-		fmt.Fprintln(out, "No description (README, CLAUDE.md, the manifests' description).")
+		fmt.Fprintln(out, "No description (README, the manifests' description).")
 
 		return
 	}
@@ -766,6 +769,7 @@ func send(command string, arguments []string, ask *prompt.Prompter, out io.Write
 	extraFile := flags.String("extra", "", "a JSON file with more terms")
 	descriptionFile := flags.String("description", "", "a text file to send as the project's description")
 	noDescription := flags.Bool("no-description", false, "send no description")
+	claudeMD := flags.Bool("claude-md", false, "add the project's CLAUDE.md to the description")
 	claudeNotes := flags.Bool("claude-notes", false, "add the notes Claude Code keeps on the folder to the description")
 	noPatterns := flags.Bool("no-patterns", false, "send no patterns read from the PHP code")
 	yes := flags.Bool("yes", false, "ask nothing")
@@ -797,7 +801,7 @@ func send(command string, arguments []string, ask *prompt.Prompter, out io.Write
 		}
 	}
 
-	description, err := projectDescription(folder, *descriptionFile, *noDescription, *claudeNotes)
+	description, err := projectDescription(folder, *descriptionFile, *noDescription, *claudeNotes, *claudeMD)
 
 	if err != nil {
 		return err

@@ -747,7 +747,7 @@ var (
 	gradleDependency   = regexp.MustCompile(`(?m)^\s*(\w+)\s*\(?\s*['"]([^'":]+):([^'":]+)(?::([^'"]+))?['"]`)
 	gradlePlugin       = regexp.MustCompile(`(?m)id\s*\(?\s*['"]([^'"]+)['"]\s*\)?\s*version\s*['"]([^'"]+)['"]`)
 	gradleToolchain    = regexp.MustCompile(`(?:jvmToolchain\s*\(\s*|JavaLanguageVersion\.of\s*\(\s*)(\d+)`)
-	catalogUse         = regexp.MustCompile(`(?m)^\s*(\w+)\s*\(?\s*(?:(?:enforcedP|p)latform\s*\(\s*)?libs\.([\w.]+?)\s*\)`)
+	catalogUse         = regexp.MustCompile(`(?m)^\s*(\w+)\s*\(?\s*(?:(?:(?:enforcedP|p)latform|variantOf)\s*\(\s*)?libs\.([\w.]+?)\s*\)`)
 	catalogPlugin      = regexp.MustCompile(`alias\s*\(\s*libs\.plugins\.([\w.]+?)\s*\)`)
 	catalogField       = regexp.MustCompile(`\b(module|group|name|id|version)\s*=\s*"([^"]+)"`)
 	catalogReference   = regexp.MustCompile(`version(?:\.ref\s*=|\s*=\s*\{\s*ref\s*=)\s*"([^"]+)"`)

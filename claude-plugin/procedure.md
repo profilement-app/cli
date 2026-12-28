@@ -90,8 +90,8 @@ scan's terms the catalog does not know — as **candidates for the catalog**: th
 
 ## 3b. The description
 
-By default the tool sends the prose of the manifests' description, the README and `CLAUDE.md` (no code blocks, no
-lines that look like secrets; `profilement scan . --description` shows it). Profilement finds kinds of project, roles,
+By default the tool sends the prose of the manifests' description and the README (no code blocks, no lines
+that look like secrets; `CLAUDE.md` only with `--claude-md`, as it often holds internal notes; `profilement scan . --description` shows it). Profilement finds kinds of project, roles,
 industries and skills in it. When these texts say little about what the project is for, or you know more from working
 on it (your own notes on this folder included), write a better one instead: **a short business description**, 5 to 15
 sentences — what the project does and for whom (the kind of business, not the customer's name unless the user wants

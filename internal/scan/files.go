@@ -73,8 +73,8 @@ var folderProducts = map[string]string{"light-modules": "Magnolia"}
 func toolsByFile(relative, name string) []Term {
 	lower := strings.ToLower(name)
 
-	// GitHub Actions: a workflow below .github/workflows.
-	if strings.HasPrefix(filepath.ToSlash(relative), ".github/workflows/") && (strings.HasSuffix(lower, ".yml") || strings.HasSuffix(lower, ".yaml")) {
+	// GitHub Actions: a workflow in .github/workflows, also of a repository in a sub-folder.
+	if strings.HasSuffix("/"+filepath.ToSlash(filepath.Dir(relative)), "/.github/workflows") && (strings.HasSuffix(lower, ".yml") || strings.HasSuffix(lower, ".yaml")) {
 		return []Term{{Name: "GitHub Actions", File: relative, Dev: true}}
 	}
 

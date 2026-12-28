@@ -30,6 +30,36 @@ var (
 	imageLine = regexp.MustCompile(`(?m)^\s*image:\s*['"]?([^'"\s#]+)`)
 )
 
+// postgresTag is the PostgreSQL release in the tag of an extension's image ("pg18", "0.8.1-pg18-trixie").
+var postgresTag = regexp.MustCompile(`(?:^|-)pg(\d+)`)
+
+// imageTerms are the products an image reference names: an extension's image brings PostgreSQL too.
+func imageTerms(reference, relative string) []Term {
+	reference = strings.ToLower(reference)
+	name, tag, _ := strings.Cut(strings.Split(reference, "@")[0], ":")
+
+	if name = strings.TrimPrefix(name, "docker.io/"); name == "pgvector/pgvector" {
+		vector := Term{Name: "pgvector", Package: name, File: relative}
+		postgres := Term{Name: "PostgreSQL", Package: name, File: relative}
+
+		if match := postgresTag.FindStringSubmatch(tag); match != nil {
+			postgres.Version = match[1]
+		}
+
+		if !strings.HasPrefix(tag, "pg") {
+			vector.Version = versionOf(tag)
+		}
+
+		return []Term{vector, postgres}
+	}
+
+	if term, ok := imageTerm(reference, relative); ok {
+		return []Term{term}
+	}
+
+	return nil
+}
+
 // imageTerm is the product an image reference names, with the version its tag starts with.
 func imageTerm(reference, relative string) (Term, bool) {
 	reference = strings.ToLower(reference)
@@ -55,9 +85,7 @@ func dockerfile(path, relative string) []Term {
 	terms := []Term{{Name: "Docker", File: relative}}
 
 	for _, match := range fromLine.FindAllStringSubmatch(readFile(path), -1) {
-		if term, ok := imageTerm(match[1], relative); ok {
-			terms = append(terms, term)
-		}
+		terms = append(terms, imageTerms(match[1], relative)...)
 	}
 
 	return terms
@@ -79,9 +107,7 @@ func composeFile(path, relative string) []Term {
 	terms := []Term{{Name: "Docker", File: relative}, {Name: "Docker Compose", File: relative}}
 
 	for _, match := range imageLine.FindAllStringSubmatch(readFile(path), -1) {
-		if term, ok := imageTerm(match[1], relative); ok {
-			terms = append(terms, term)
-		}
+		terms = append(terms, imageTerms(match[1], relative)...)
 	}
 
 	return terms

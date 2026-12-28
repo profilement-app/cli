@@ -1,5 +1,5 @@
 // Package describe collects what a project's own texts say it is about: the description of its manifests, the prose of
-// its README, its CLAUDE.md and, when asked for, the notes Claude Code keeps on its folder. Profilement looks for kinds of project, roles,
+// its README and, when asked for, its CLAUDE.md and the notes Claude Code keeps on its folder. Profilement looks for kinds of project, roles,
 // industries and skills in it; nothing of the code is read. Code blocks, HTML and lines that look like secrets are left
 // out, and the text is cut to MaxLength.
 package describe
@@ -47,8 +47,8 @@ var markup = regexp.MustCompile(`<[^>]+>|!\[[^\]]*\]\([^)]*\)`)
 
 // Folder collects the description of the project in root; claudeDir is Claude Code's folder, whose notes on the folder
 // are added (empty: none — they are working notes, which may hold what is no description: hours, prices, decisions,
-// so only when asked for).
-func Folder(root, claudeDir string) Description {
+// so only when asked for). claudeMD adds CLAUDE.md, whose instructions and internal notes are also no description.
+func Folder(root, claudeDir string, claudeMD bool) Description {
 	var description Description
 
 	add := func(name, text string) {
@@ -80,7 +80,9 @@ func Folder(root, claudeDir string) Description {
 		add(filepath.Base(readme), read(readme))
 	}
 
-	add("CLAUDE.md", read(filepath.Join(root, "CLAUDE.md")))
+	if claudeMD {
+		add("CLAUDE.md", read(filepath.Join(root, "CLAUDE.md")))
+	}
 
 	for _, note := range claudeNotes(root, claudeDir) {
 		add("Claude Code note "+filepath.Base(note), withoutFrontMatter(read(note)))

@@ -62,8 +62,8 @@ var rules = []rule{
 		})
 	}},
 	{name: "Strategy pattern", least: 1, unit: "interface", match: strategies},
-	{name: "Decorator", least: 1, match: decorators},
-	{name: "Observer", least: 2, match: func(code *model) []*phpClass {
+	{name: "Decorator pattern", least: 1, match: decorators},
+	{name: "Observer pattern", least: 2, match: func(code *model) []*phpClass {
 		return code.selectClasses(func(class *phpClass) bool {
 			return class.isClass() && (code.isA(class, symfonySubscriber) || class.hasAttribute("AsEventListener") ||
 				hasSuffixFold(class.Name, "Observer", "Listener", "Subscriber"))

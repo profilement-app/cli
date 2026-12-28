@@ -123,7 +123,7 @@ var knownNames = map[string]map[string]string{
 		"info.magnolia.bundle:magnolia-bundle-parent": "Magnolia", "info.magnolia*": "Magnolia",
 		// Quarkus's LangChain4j extension has versions of its own (otherVersions).
 		"dev.langchain4j:*": "LangChain4j", "io.quarkiverse.langchain4j:*": "LangChain4j", "org.apache.pdfbox:*": "Apache PDFBox",
-		"org.keycloak:*": "Keycloak",
+		"org.keycloak:*": "Keycloak", "org.duckdb:duckdb_jdbc": "DuckDB",
 	},
 	"gradle-plugin": {
 		"org.springframework.boot": "Spring Boot", "org.jetbrains.kotlin.jvm": "Kotlin", "com.android.application": "Android",

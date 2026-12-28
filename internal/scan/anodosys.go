@@ -31,7 +31,7 @@ var cosysesApplications = map[string][]string{
 	"go": {"Go"}, "python": {"Python"}, "composer": {"PHP Composer"}, "mongodb": {"MongoDB"}, "oracle": {"Oracle Database"},
 	"keycloak": {"Keycloak"}, "jaeger": {"Jaeger"}, "llama.cpp": {"llama.cpp"}, "maven": {"Maven"}, "helm": {"Helm"},
 	"kubernetes": {"Kubernetes"}, "ollama": {"Ollama"}, "kafka": {"Apache Kafka"}, "grafana": {"Grafana"},
-	"prometheus": {"Prometheus"}, "minio": {"MinIO"}, "gradle": {"Gradle"},
+	"prometheus": {"Prometheus"}, "minio": {"MinIO"}, "gradle": {"Gradle"}, "rust": {"Rust"},
 }
 
 // cosysesScripts are the products an application's script installs beside it, by lower-case "application/script".

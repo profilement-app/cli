@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/profilement-app/cli/internal/gitignore"
 )
 
 // Finding is a pattern the code shows.
@@ -82,7 +84,7 @@ func Folder(root string) ([]Finding, error) {
 		return nil, err
 	}
 
-	for _, path := range withoutIgnored(root, paths) {
+	for _, path := range gitignore.Without(root, paths) {
 		source, ok := readSmall(path)
 
 		if !ok {

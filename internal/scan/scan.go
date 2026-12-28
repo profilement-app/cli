@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/profilement-app/cli/internal/gitignore"
 )
 
 // Term is one thing the project uses.
@@ -76,37 +78,37 @@ func dotNetOutput(bin string) bool {
 // maxDepth is how deep below the project's folder manifests are looked for (monorepos keep them in sub-folders).
 const maxDepth = 4
 
+// visited is a file or folder the scan came by.
+type visited struct {
+	path   string
+	folder bool
+}
+
 // Folder scans a project's folder and returns its terms, each name once (the first file wins, a later one fills a
-// missing version; a term is "dev" only when every file says so), sorted by name.
+// missing version; a term is "dev" only when every file says so), sorted by name. What Git ignores (local copies,
+// generated reports) is not the project's, except the setup kept out of it on purpose (counts()).
 func Folder(root string) ([]Term, error) {
-	var found []Term
-	extensions := map[string]int{}
+	var entries []visited
+	var paths []string
 
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
+		if err != nil || path == root {
+			return nil
+		}
+
+		entries = append(entries, visited{path, entry.IsDir()})
+		paths = append(paths, path)
+
+		if !entry.IsDir() {
 			return nil
 		}
 
 		relative, _ := filepath.Rel(root, path)
 		depth := strings.Count(relative, string(filepath.Separator))
 
-		if entry.IsDir() {
-			if path == root {
-				return nil
-			}
-
-			// A tool's folder counts also when it is not searched (.git).
-			found = append(found, annotated(root, byFolder(root, relative, entry.Name()))...)
-
-			if skippedDirs[entry.Name()] || depth >= maxDepth || (entry.Name() == "bin" && dotNetOutput(path)) {
-				return filepath.SkipDir
-			}
-
-			return nil
+		if skippedDirs[entry.Name()] || depth >= maxDepth || (entry.Name() == "bin" && dotNetOutput(path)) {
+			return filepath.SkipDir
 		}
-
-		extensions[languageKey(entry.Name())]++
-		found = append(found, annotated(root, byFile(root, relative, entry.Name()))...)
 
 		return nil
 	})
@@ -115,9 +117,53 @@ func Folder(root string) ([]Term, error) {
 		return nil, err
 	}
 
-	found = append(found, annotated(root, languages(extensions))...)
+	ignored := gitignore.Ignored(root, paths)
+	var found []Term
+	var files []string
+
+	for _, entry := range entries {
+		if !counts(entry, ignored) {
+			continue
+		}
+
+		relative, _ := filepath.Rel(root, entry.path)
+		name := filepath.Base(entry.path)
+
+		if entry.folder {
+			// A tool's folder counts also when it is not searched (.git).
+			found = append(found, annotated(root, byFolder(root, relative, name))...)
+
+			continue
+		}
+
+		files = append(files, relative)
+		found = append(found, annotated(root, byFile(root, relative, name))...)
+	}
+
+	found = append(found, annotated(root, languages(files))...)
 
 	return merge(found), nil
+}
+
+// counts says whether an entry is read: what Git doesn't ignore, and of the rest what each developer keeps to
+// themselves although the project uses it, in a folder Git doesn't ignore: a tool's own folder (.claude, .ddev), its
+// setup (.ddev/config.yaml, ads.json) and WordPress's wp-config.php.
+func counts(entry visited, ignored map[string]bool) bool {
+	if !ignored[entry.path] {
+		return true
+	}
+
+	folder, name := filepath.Dir(entry.path), filepath.Base(entry.path)
+
+	if entry.folder {
+		return strings.HasPrefix(name, ".") && !ignored[folder]
+	}
+
+	if filepath.Base(folder) == ".ddev" {
+		return name == "config.yaml" && !ignored[filepath.Dir(folder)]
+	}
+
+	return (name == "ads.json" || name == "wp-config.php") && !ignored[folder]
 }
 
 // byFile reads the files that name what the project uses.
@@ -176,6 +222,8 @@ func byFile(root, relative, name string) []Term {
 		terms = append(terms, scriptTools(path, relative, false)...)
 	case isTemplate(lower):
 		terms = append(terms, cdnTerms(path, relative)...)
+	case strings.HasSuffix(lower, ".py"):
+		terms = append(terms, pythonModules(path, relative)...)
 	}
 
 	return terms

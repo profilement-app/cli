@@ -31,7 +31,7 @@ func TestTheProjectsTextsAndClaudeCodesNotesWithoutCodeMarkupOrSecrets(t *testin
 	write(t, filepath.Join(claude, "projects", slug, "memory", "a-token.md"), "Token: abcdefghijklmnopqrstuvwxyz0123456789ABCD\n")
 	write(t, filepath.Join(claude, "projects", "-other-folder", "memory", "x.md"), "Another project.\n")
 
-	description := Folder(root, claude)
+	description := Folder(root, claude, true)
 
 	want := "Books rooms for a library\n\n# Booking\n\nA Laravel API with a Vue front end.\n\n" +
 		"Runs in Docker.\n\nThe library is open on Sundays."
@@ -51,11 +51,21 @@ func TestTheProjectsTextsAndClaudeCodesNotesWithoutCodeMarkupOrSecrets(t *testin
 	}
 }
 
+func TestCLAUDEmdIsNoDescriptionUnlessAskedFor(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, "README.md"), "A booking service.\n")
+	write(t, filepath.Join(root, "CLAUDE.md"), "The server's address and the next price talk.\n")
+
+	if description := Folder(root, "", false); description.Text != "A booking service." || len(description.Sources) != 1 {
+		t.Errorf("got %+v", description)
+	}
+}
+
 func TestTheDescriptionIsCutAtAWordWithoutHalfCharacters(t *testing.T) {
 	root := t.TempDir()
 	write(t, filepath.Join(root, "README.md"), strings.Repeat("Größe ", 2000))
 
-	description := Folder(root, "")
+	description := Folder(root, "", false)
 
 	if len(description.Text) > maxPart || !strings.HasSuffix(description.Text, "Größe") {
 		t.Errorf("cut to %d bytes, ending %q", len(description.Text), description.Text[len(description.Text)-10:])
@@ -67,7 +77,7 @@ func TestTheDescriptionIsCutAtAWordWithoutHalfCharacters(t *testing.T) {
 }
 
 func TestNoFilesNoDescription(t *testing.T) {
-	if description := Folder(t.TempDir(), ""); description.Text != "" || len(description.Sources) != 0 {
+	if description := Folder(t.TempDir(), "", false); description.Text != "" || len(description.Sources) != 0 {
 		t.Errorf("got %+v", description)
 	}
 }

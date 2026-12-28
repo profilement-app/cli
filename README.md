@@ -27,6 +27,11 @@ product, the more exact version of the same release wins (6.3.30 over 6.3); a pl
 (`add`, `update`, `scan --catalog`), the product such a plugin connects to is added beside it when the catalog knows
 it by the label's first word or the package's name ("Mollie Payments" brings Mollie). Your Git topics leave out merges and stashes.
 
+Files Git ignores (local copies, generated reports) are not the project's and are left out; only a tool's own folder and
+setup kept out of Git on purpose still count (`.claude`, `.ddev`, `ads.json`, `wp-config.php`). Outside a Git
+repository everything is read. A language with only a few files, nearly all in folders such as `tests`, `tools` or
+`.github`, counts as used for development only.
+
 In PHP projects it also reads the **design and architecture patterns** the project's own code builds (not those its
 framework brings): Repository, Factory, Builder, Strategy, Decorator, Observer, Command, CQRS, Middleware, Pipeline,
 Specification, Value Object, Data Transfer Object, Template Method, Hexagonal and Clean Architecture, Domain-Driven
@@ -36,10 +41,11 @@ the files Git ignores, such as framework code copied into the project, skipped),
 src/Loans/LoanRepository.php`), which the review page shows; patterns are offered unticked there. `--no-patterns`
 leaves them out.
 
-It also sends a **description**: the prose of the manifests' `description`, the README and `CLAUDE.md`, without code
+It also sends a **description**: the prose of the manifests' `description`, and the README, without code
 blocks, HTML and lines that look like secrets, at most 20,000 characters. Profilement looks for the kind of project,
 roles, industries and skills in it and offers them on the review page. `profilement scan --description` shows it;
-`--description FILE` sends a text of your own instead, `--no-description` none.
+`--description FILE` sends a text of your own instead, `--no-description` none. `CLAUDE.md` is left out, as it often
+holds internal notes; `--claude-md` adds it.
 
 ## Install
 
@@ -108,7 +114,7 @@ Options of `add` and `update`: `--name NAME` (add), `--project CODE` (update), `
 topics, a JSON list of `{"title", "started_on", "ended_on"}`; the dates, `YYYY-MM-DD`, may be left out), `--extra FILE` (more terms, a JSON
 list of `{"name", "version", "file", "dev", "kind"}`; `kind` is `skill` (the default), `classification` (a kind of
 project), `role` (your role in it) or `industry` (the customer's)), `--description FILE`, `--no-description`,
-`--claude-notes` (add the notes Claude Code keeps on the folder to the description: they are working notes and may hold
+`--claude-md` (add the project's `CLAUDE.md`), `--claude-notes` (add the notes Claude Code keeps on the folder to the description: they are working notes and may hold
 what you would not send, so check them with `profilement scan --description --claude-notes` first), `--no-patterns`, `--yes` (ask
 nothing; the suggested topics), `--json` (the answer as JSON). `profilement scan --json`, `profilement topics --json`
 and `profilement projects --json` print what they list as JSON.

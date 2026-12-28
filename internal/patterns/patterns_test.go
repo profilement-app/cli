@@ -153,7 +153,7 @@ final class Clock {
 
 	found := names(findings)
 
-	for _, name := range []string{"Repository pattern", "Strategy pattern", "Decorator", "Singleton", "Retry pattern", "Dead letter queue"} {
+	for _, name := range []string{"Repository pattern", "Strategy pattern", "Decorator pattern", "Singleton", "Retry pattern", "Dead letter queue"} {
 		if _, ok := found[name]; !ok {
 			t.Errorf("%s not found in %+v", name, findings)
 		}

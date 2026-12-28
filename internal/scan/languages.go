@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"path/filepath"
 	"sort"
 	"strings"
 )
@@ -38,13 +39,48 @@ func languageKey(name string) string {
 	return ""
 }
 
-// languages are the languages of which the project has at least minFiles files.
-func languages(counts map[string]int) []Term {
-	byLanguage := map[string]int{}
+// maxHelpers is how many files of a language, nearly all in helper folders, are still only helpers: a project with more
+// of them is also written in that language.
+const maxHelpers = 9
 
-	for ending, count := range counts {
-		if language := languageFiles[ending]; language != "" {
-			byLanguage[language] += count
+// helperFolders hold what helps to develop a project rather than the project itself.
+var helperFolders = map[string]bool{
+	".github": true, ".gitlab": true, "ci": true, "script": true, "scripts": true, "tool": true, "tools": true,
+	"test": true, "tests": true,
+}
+
+// inHelperFolder says a file lies in a helper folder, at any depth.
+func inHelperFolder(relative string) bool {
+	parts := strings.Split(filepath.ToSlash(relative), "/")
+
+	for _, part := range parts[:len(parts)-1] {
+		if helperFolders[strings.ToLower(part)] {
+			return true
+		}
+	}
+
+	return false
+}
+
+// languages are the languages of which the project has at least minFiles files. One with only a few files, nearly all
+// in helper folders, is a development term when the project itself is written in another. Bash is not told apart: its
+// scripts are helpers wherever they lie.
+func languages(files []string) []Term {
+	byLanguage, own := map[string]int{}, map[string]int{}
+	written := false
+
+	for _, file := range files {
+		language := languageFiles[languageKey(filepath.Base(file))]
+
+		if language == "" {
+			continue
+		}
+
+		byLanguage[language]++
+
+		if !inHelperFolder(file) {
+			own[language]++
+			written = written || (own[language] >= minFiles && language != "Bash")
 		}
 	}
 
@@ -52,7 +88,10 @@ func languages(counts map[string]int) []Term {
 
 	for language, count := range byLanguage {
 		if count >= minFiles {
-			terms = append(terms, Term{Name: language, File: "*" + endingsOf(language)})
+			terms = append(terms, Term{
+				Name: language, File: "*" + endingsOf(language),
+				Dev: written && language != "Bash" && count <= maxHelpers && own[language] < minFiles,
+			})
 		}
 	}
 
